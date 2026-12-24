@@ -1,32 +1,44 @@
-# Anvil: repository rules
+# Anvil personal fork
 
-- Plugin loader for EU4 1.37.5 through a proxy `version.dll`; it never changes `eu4.exe` on
-  disk. Terms in [GLOSSARY.md](GLOSSARY.md).
-- The design is one file per area in [docs/design/](docs/design/). Start from its index,
-  [docs/design.md](docs/design.md): a table of the files (what each holds, when to read it)
-  and every section number (the `§N` of comments and other documents) with its file. Load
-  the files a task needs, not the folder.
-- [CONTRIBUTING.md](CONTRIBUTING.md) holds the titles and scopes, where a change writes its
-  design and what was tried in the game, the plugin API contract
-  (append-only within API 2, regenerated Rust bindings), releases, the build and tests, and
-  when the microbenchmarks and memory budgets run. Run its build and `ctest` before
-  finishing a change; CI runs them.
-- A change to game memory or the loader is tried on a copy of the game; the PR says what was
-  and was not tested there.
-- English in code and docs. Do not imply affiliation with Paradox Interactive.
-- A change to the Manager, the overlay or a player-facing string follows
-  [docs/ui-guidelines.md](docs/ui-guidelines.md); the PR attaches screenshots as its checklist says.
-- The agent owns the pull request flow: it works on a branch with Conventional Commits,
-  pushes it and opens the PR as a draft. Once ready (green CI, the change tested as above,
-  no blocking review findings, not put on hold by the user) it marks the PR ready and
-  squash-merges it; GitHub does not allow auto-merge on a draft. Pull requests from other
-  contributors get a review and a recommendation; the maintainer decides on merging them.
-  Do not bypass CI or branch protection, and do not change repository settings beyond what
-  auto-merge needs.
-- A pull request that changes `catalog/trusted.json` (a listed version, a withdrawal or a
-  block) is prepared by the agent and **never merged by it**: the maintainer merges it by hand
-  after reading the source diff ([ADR 0016](docs/adr/0016-team-reviewed-plugin-list.md)
-  point 8, `.github/CODEOWNERS`). Mark it ready and leave it; do not enable auto-merge on it.
-- The same holds for a pull request that changes `catalog/anvil.json` (the Anvil pin, which
-  every install with updates on follows, [ADR 0026](docs/adr/0026-versioned-install-and-updates.md)):
-  the maintainer merges it.
+This repository is the personal UI fork at [Minecraftbe/anvil](https://github.com/Minecraftbe/anvil).
+Keep the upstream behavior of the EU4 1.37.5 plugin loader intact.
+
+## Scope
+
+- Work on the Manager, in-game overlay and shared UI only. Changes may cover
+  themes, colors, typography, spacing, layout, visual feedback and accessibility.
+  Keep appearance preferences local to the UI. Preserve existing defaults unless
+  the owner requests a change.
+- Preserve game behavior, loader and plugin logic, hooks, APIs, permissions,
+  approvals, installation, updates, network behavior, catalogs and game settings.
+  Never edit eu4.exe. Avoid unrelated refactors or dependency changes.
+- Limit documentation and workflow changes to supporting this fork's UI work
+  or explicit owner requests. Keep publishing disabled.
+- Write code and documentation in English. Follow [UI guidelines](docs/ui-guidelines.md)
+  for accessibility, localization, keyboard navigation and clear state indicators.
+  Use the fork's Material theme where upstream styling differs. Consult the relevant
+  sections of [the design index](docs/design.md) as needed. Do not imply affiliation
+  with Paradox Interactive.
+
+## Commits and delivery
+
+- Work directly on main in Minecraftbe/anvil. Make small, focused Conventional
+  Commits as each change is complete. Preserve individual commits when integrating
+  branches. Review the diff and run git diff --check before pushing.
+- Verify the destination before pushing. Use git@github.com:Minecraftbe/anvil.git
+  for SSH pushes. HTTPS is fine for cloning and fetching. Respect local SSH routing.
+  Never force-push, overwrite unrelated changes or bypass branch protection.
+- Do not open pull requests or push changes to upstream. Do not create tags,
+  publish releases, mirror downloads or deploy websites.
+
+## Cloud builds only
+
+- Use [GitHub Actions build](https://github.com/Minecraftbe/anvil/actions/workflows/build.yml)
+  for compilation, tests, packaging and screenshots. Pushing main triggers the
+  workflow. Use Run workflow for a separate build when needed.
+- Do not configure, compile, run CTest or generate screenshots locally unless
+  the owner explicitly requests local validation. Keep local checks to source
+  and diff review.
+- Check the run for the pushed commit when accessible. Report any failure or
+  unverified status accurately. The anvil-manager-<sha> artifact contains
+  AnvilManager.exe and anvil-manager-screenshots-<sha> contains UI previews.
