@@ -29,11 +29,41 @@ using update::Updates;
 
 namespace {
 
+// The leading symbol describes the action. Only the trailing radio shows selection.
+void draw_update_icon(ImDrawList* draw, ImVec2 center, Updates choice) {
+    const float unit = mui::px(1);
+    const auto p = [&](float x, float y) { return ImVec2(center.x + x * unit, center.y + y * unit); };
+    const auto ink = ImGui::GetColorU32(mui::kEmber);
+    const float stroke = 2.0f * unit;
+    if (choice == Updates::Auto) {
+        draw->AddLine(p(0, -10), p(0, 3), ink, stroke);
+        const ImVec2 arrow[] = {p(-5, -2), p(0, 3), p(5, -2)};
+        const ImVec2 tray[] = {p(-9, 4), p(-9, 9), p(9, 9), p(9, 4)};
+        draw->AddPolyline(arrow, 3, ink, stroke);
+        draw->AddPolyline(tray, 4, ink, stroke);
+    } else if (choice == Updates::Notify) {
+        draw->PathLineTo(p(-9, 6));
+        draw->PathLineTo(p(-7, 3));
+        draw->PathArcTo(p(0, -1), 7 * unit, 3.14159265f, 6.2831853f);
+        draw->PathLineTo(p(7, 3));
+        draw->PathLineTo(p(9, 6));
+        draw->PathStroke(ink, stroke, ImDrawFlags_Closed);
+        draw->AddCircleFilled(p(0, 9), 1.8f * unit, ink);
+        draw->AddLine(p(0, -10), p(0, -8), ink, stroke);
+    } else {
+        draw->AddCircle(center, 10 * unit, ink, 0, stroke);
+        draw->AddLine(p(-7, -7), p(7, 7), ink, stroke);
+    }
+}
+
 // Lay out the translated text first so the entire wrapped row is the hit target.
-bool option_row(const char* id, const std::string& label, const std::string& sentence, bool on, bool disabled) {
-    const float pad = std::round(mui::px(12));
+bool option_row(const char* id, const std::string& label, const std::string& sentence, bool on, bool disabled,
+                Updates choice = Updates::Ask, ImDrawFlags corners = ImDrawFlags_RoundAll) {
+    const bool grouped = choice != Updates::Ask;
+    const float pad = std::round(mui::px(grouped ? 16.0f : 12.0f));
     const float dot = std::round(mui::px(20));
-    const float inset = pad + dot + std::round(mui::px(12));
+    const float inset = pad + dot + std::round(mui::px(grouped ? 22.0f : 12.0f));
+    const float trailing = grouped ? pad + dot + mui::px(16) : pad;
     const float width = ImGui::GetContentRegionAvail().x;
     const ImVec2 at = ImGui::GetCursorScreenPos();
     ImDrawList* draw = ImGui::GetWindowDrawList();
@@ -43,7 +73,7 @@ bool option_row(const char* id, const std::string& label, const std::string& sen
     ImGui::BeginDisabled(disabled);
     ImGui::SetCursorScreenPos({at.x + inset, at.y + pad});
     ImGui::BeginGroup();
-    const float right = ImGui::GetCursorPosX() + std::max(1.0f, width - inset - pad);
+    const float right = ImGui::GetCursorPosX() + std::max(1.0f, width - inset - trailing);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(mui::px(8), mui::px(4)));
     if (on) mui::strong_wrapped(label.c_str(), right);
     else mui::text_wrapped_at(label, right);
@@ -61,14 +91,19 @@ bool option_row(const char* id, const std::string& label, const std::string& sen
     const bool focused = ImGui::IsItemFocused();
     layers.SetCurrentChannel(draw, 0);
     const ImVec2 end(at.x + width, at.y + height);
-    const float radius = mui::px(12);
+    const float radius = mui::px(grouped ? 20.0f : 12.0f);
+    if (grouped) {
+        draw->AddRectFilled(at, end, ImGui::GetColorU32(mui::kRaised), radius, corners);
+        draw_update_icon(draw, {at.x + pad + mui::px(12), at.y + height * 0.5f}, choice);
+    }
     if (on) draw->AddRectFilled(at, end, ImGui::GetColorU32(mui::kSecondaryContainer), radius);
     if (hovered || ImGui::IsItemActive()) {
         const float opacity = ImGui::IsItemActive() ? 0.12f : 0.08f;
-        draw->AddRectFilled(at, end, ImGui::GetColorU32(mui::with_alpha(mui::kText, opacity)), radius);
+        draw->AddRectFilled(at, end, ImGui::GetColorU32(mui::with_alpha(mui::kText, opacity)), radius, corners);
     }
-    if (focused) draw->AddRect(at, end, ImGui::GetColorU32(mui::kEmber), radius, mui::px(2));
-    const ImVec2 center(at.x + pad + dot * 0.5f, at.y + height * 0.5f);
+    if (focused) draw->AddRect(at, end, ImGui::GetColorU32(mui::kEmber), radius, mui::px(2), corners);
+    const float radio_x = grouped ? end.x - pad - dot * 0.5f : at.x + pad + dot * 0.5f;
+    const ImVec2 center(radio_x, at.y + height * 0.5f);
     draw->AddCircle(center, dot * 0.5f, ImGui::GetColorU32(on || hovered ? mui::kEmber : kTextWeak), 0, mui::px(1.7f));
     if (on) draw->AddCircleFilled(center, mui::px(5), ImGui::GetColorU32(mui::kEmber));
     layers.Merge(draw);
@@ -155,22 +190,29 @@ void ManagerApp::choose_updates(Updates value) {
 }
 
 void ManagerApp::draw_updates_question() {
-    begin_overview_card("ask-updates", tr("How should Anvil update?"));
+    ImGui::Spacing();
+    ImGui::PushFont(nullptr, std::round(mui::px(25)));
+    mui::text_wrapped(tr("How should Anvil update?"));
+    ImGui::PopFont();
+    ImGui::Spacing();
+    const bool can_auto = auto_available();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(mui::px(8), mui::px(2)));
     // Automatic only while it can work (ADR 0026 point 13); the overlay asks the same.
-    if (auto_available() && option_row("ask-auto", tr("Update automatically"), sentence_of(Updates::Auto), false, false)) {
+    if (can_auto && option_row("ask-auto", tr("Update automatically"), sentence_of(Updates::Auto), false, false,
+                               Updates::Auto, ImDrawFlags_RoundTop)) {
         choose_updates(Updates::Auto);
     }
-    if (option_row("ask-notify", tr("Only tell me"), sentence_of(Updates::Notify), false, false)) choose_updates(Updates::Notify);
-    if (option_row("ask-off", tr("Never check"), sentence_of(Updates::Off), false, false)) choose_updates(Updates::Off);
+    if (option_row("ask-notify", tr("Only tell me"), sentence_of(Updates::Notify), false, false,
+                   Updates::Notify, can_auto ? ImDrawFlags_RoundNone : ImDrawFlags_RoundTop)) choose_updates(Updates::Notify);
+    if (option_row("ask-off", tr("Never check"), sentence_of(Updates::Off), false, false,
+                   Updates::Off, ImDrawFlags_RoundBottom)) choose_updates(Updates::Off);
     ImGui::PopStyleVar();
-    ImGui::Separator();
+    ImGui::Spacing();
     mui::begin_meta();
     // ADR 0016: the check also reads the catalog and the team's list here.
     weak_wrapped(tr("With either check, the Manager and the game also read plugin updates, and the Manager reads withdrawn versions when it starts."));
     weak_wrapped(std::string(tr("One choice counts for the game and Anvil Manager.")) + " " + tr("You can change it later in the settings."));
     mui::end_meta();
-    end_card();
     ImGui::Spacing();
 }
 

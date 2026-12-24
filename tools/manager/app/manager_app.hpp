@@ -185,7 +185,7 @@ private:
     void draw_notices();
     void draw_page();
     void draw_overview_tab();
-    void draw_install_state();
+    void draw_install_state(bool embedded);
     void draw_catalog_tab();
     void draw_plugins_tab();
     void draw_benchmark_tab();

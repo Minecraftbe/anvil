@@ -58,6 +58,31 @@ using ::anvil::ui::kOnEmber;
 using ::anvil::ui::kText;
 using ::anvil::ui::kTextWeak;
 
+// Anvil on a scalloped Material shape, drawn at the current DPI.
+void draw_anvil_mark(ImVec2 center, float radius) {
+    auto* draw = ImGui::GetWindowDrawList();
+    const auto point = [&](float x, float y) { return ImVec2(center.x + x * radius, center.y + y * radius); };
+    for (int i = 0; i < 96; ++i) {
+        const float angle = static_cast<float>(i) * (6.2831853f / 96.0f);
+        const float r = 0.94f + 0.055f * std::cos(12.0f * angle);
+        draw->PathLineTo(point(r * std::cos(angle), r * std::sin(angle)));
+    }
+    draw->PathFillConcave(ImGui::GetColorU32(mui::kEmber));
+    const ImU32 ink = ImGui::GetColorU32(kOnEmber);
+    draw->PathLineTo(point(-0.64f, -0.28f));
+    draw->PathLineTo(point(-0.29f, -0.28f));
+    draw->PathLineTo(point(-0.29f, -0.36f));
+    draw->PathLineTo(point(0.55f, -0.36f));
+    draw->PathLineTo(point(0.55f, -0.16f));
+    draw->PathBezierCubicCurveTo(point(0.16f, -0.15f), point(0.12f, 0.13f), point(0.40f, 0.25f));
+    draw->PathLineTo(point(0.40f, 0.37f));
+    draw->PathLineTo(point(-0.36f, 0.37f));
+    draw->PathLineTo(point(-0.36f, 0.25f));
+    draw->PathBezierCubicCurveTo(point(-0.19f, 0.19f), point(-0.12f, 0.07f), point(-0.22f, -0.02f));
+    draw->PathBezierCubicCurveTo(point(-0.43f, -0.04f), point(-0.56f, -0.13f), point(-0.63f, -0.25f));
+    draw->PathFillConcave(ink);
+}
+
 LocalTime local_time_now() {
     SYSTEMTIME t{};
     GetLocalTime(&t);
@@ -1177,9 +1202,7 @@ void ManagerApp::draw_overview_tab() {
     const std::string game_words =
         "EU4" + (build.empty() ? std::string() : " " + build_version(build)) + " (" + (gog_ ? "GOG" : "Steam") + ")";
 
-    // 1. The headline: the state's icon in a 48 px square, the title and one line.
-    // An installation that differs from this Manager's package (files, version, the
-    // Manager's copy) is one more thing to look at: its banner follows the headline.
+    // 1. The installation status and its primary action share the top surface.
     const bool nothing = inst.intact() && inst.dll_version == version && inst.manager_current;
     const bool unchecked = installed && report && !report->cannot_check.empty();
     // The update card's state; its versions are the ones the page names (the screenshot mode makes them up).
@@ -1213,37 +1236,60 @@ void ManagerApp::draw_overview_tab() {
         : inst.harmony
             ? trf("{0} starts with Harmony. Install Anvil to load plugins.", {game_words})
             : trf("{0} starts as usual (vanilla). Install Anvil to load plugins.", {game_words});
-    {
-        ImDrawList* draw = ImGui::GetWindowDrawList();
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        const float square = std::round(mui::px(52));
-        draw->AddCircleFilled({at.x + square * 0.5f, at.y + square * 0.5f}, square * 0.5f,
-                              ImGui::GetColorU32(mui::with_alpha(mui::tone_color(tone), 0.14f)));
-        const float g = std::round(mui::px(26));
-        ::anvil::ui::tone_glyph(draw, ImVec2(at.x + std::round((square - g) * 0.5f), at.y + std::round((square - g) * 0.5f)), g, tone);
-        ImGui::SetCursorScreenPos(ImVec2(at.x + square + std::round(mui::px(16)), at.y));
-        ImGui::BeginGroup();
-        ImGui::PushFont(::anvil::ui::g_title_font, ::anvil::ui::title_size());
-        mui::text_wrapped(headline);
-        ImGui::PopFont();
-        weak_wrapped(line);
-        ImGui::EndGroup();
-        const float bottom = at.y + square;
-        if (ImGui::GetCursorScreenPos().y < bottom) ImGui::Dummy(ImVec2(0, bottom - ImGui::GetCursorScreenPos().y));
-        ImGui::Spacing();
-    }
-
-    // 2. After a rollback (ADR 0026 point 7), its card first.
     const bool rolled_shot = screenshot_ && screenshot_->update == "rolled";
     const std::string rolled_from = rolled_shot ? update.to : installed ? inst.rolled_back_from : std::string();
+    const bool embed_install = !installed && !running_ && rolled_from.empty() && update.state == UpdateState::None && !nothing;
+    const float pad = std::round(mui::px(24));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, mui::kSecondaryContainer);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, mui::px(28));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, pad));
+    ImGui::BeginChild("overview-status", {0, 0}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor();
+    const float status_width = ImGui::GetContentRegionAvail().x;
+    const float mark = mui::px(embed_install ? 144.0f : 80.0f);
+    const bool illustrated = status_width >= mui::px(680) &&
+        ImGui::BeginTable("status-layout", 2, ImGuiTableFlags_NoSavedSettings | ImGuiTableFlags_NoPadOuterX);
+    if (illustrated) {
+        ImGui::TableSetupColumn("message", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("mark", ImGuiTableColumnFlags_WidthFixed, mark + pad);
+        ImGui::TableNextColumn();
+    }
+    ImGui::BeginGroup();
+    ImGui::PushStyleColor(ImGuiCol_Text, mui::kTonal);
+    ImGui::PushFont(nullptr, std::round(mui::px(34)));
+    mui::text_wrapped(headline);
+    ImGui::PopFont();
+    if (!embed_install) {
+        mui::tone_glyph(ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), mui::px(20), tone);
+        ImGui::Indent(mui::px(28));
+    }
+    mui::text_wrapped(line);
+    if (!embed_install) ImGui::Unindent(mui::px(28));
+    ImGui::PopStyleColor();
+    if (embed_install) draw_install_state(true);
+    ImGui::EndGroup();
+    if (illustrated) {
+        const float height = std::max(mark, ImGui::GetItemRectSize().y);
+        ImGui::TableNextColumn();
+        const auto at = ImGui::GetCursorScreenPos();
+        draw_anvil_mark({at.x + (mark + pad) * 0.5f, at.y + height * 0.5f}, mark * 0.5f);
+        ImGui::Dummy({mark, height});
+        ImGui::EndTable();
+    }
+    end_card();
+    ImGui::Spacing();
+
+    // 2. After a rollback (ADR 0026 point 7), its card first.
     if (!rolled_from.empty()) draw_rollback_card(rolled_shot ? update.from : inst.current_version, rolled_from);
 
     // The update card while the folder has an Anvil of another version (after Not now, a row
     // of Needs a look); else installing, repairing or replacing, while there is something to do.
     if (update.state != UpdateState::None && update.state != UpdateState::Later) {
         draw_update_card(update);
-    } else if (update.state == UpdateState::None && !nothing) {
-        draw_install_state();
+    } else if (update.state == UpdateState::None && !nothing && !embed_install) {
+        draw_install_state(false);
     }
 
     if (updates_now() == ::anvil::update::Updates::Ask) draw_updates_question();
@@ -1577,7 +1623,7 @@ void ManagerApp::draw_overview_tab() {
 
 // What is installed when it is not this Manager's Anvil, complete: one banner
 // with what to do about it (docs/ui-design-system.md, "Banner").
-void ManagerApp::draw_install_state() {
+void ManagerApp::draw_install_state(bool embedded) {
     const Installation& inst = *snapshot_->installation;
     const std::string& version = package_->version;
     const auto installed_version = Version::parse(inst.dll_version);
@@ -1626,11 +1672,13 @@ void ManagerApp::draw_install_state() {
         break;
     }
     ImGui::Spacing();
-    begin_overview_card("state");
+    if (!embedded) begin_overview_card("state");
+    else ImGui::PushStyleColor(ImGuiCol_TextDisabled, mui::kTonal);
     const auto icon = ImGui::GetCursorScreenPos();
     mui::tone_glyph(ImGui::GetWindowDrawList(), icon, mui::px(24), tone);
     ImGui::Indent(mui::px(36));
     wrapped(state);
+    if (embedded) ImGui::Unindent(mui::px(36));
     if (inst.dll != Installation::Dll::Foreign && !inst.legacy.empty()) {
         // A replace that was interrupted (M2, #541): installing finishes it.
         wrapped(trf("{0} is installed in this folder. Anvil replaces it: its files move to {1}, and "
@@ -1688,9 +1736,13 @@ void ManagerApp::draw_install_state() {
         weak(tr("nothing to repair"));
     }
     ImGui::EndDisabled();
-    ImGui::Unindent(mui::px(36));
-    end_card();
-    ImGui::Spacing();
+    if (embedded) {
+        ImGui::PopStyleColor();
+    } else {
+        ImGui::Unindent(mui::px(36));
+        end_card();
+        ImGui::Spacing();
+    }
 }
 
 mui::OriginFacts ManagerApp::shown_origin(const trusted::HashFacts& facts, const std::string& hash) const {
