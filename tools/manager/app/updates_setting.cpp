@@ -31,8 +31,8 @@ namespace {
 
 // Lay out the translated text first so the entire wrapped row is the hit target.
 bool option_row(const char* id, const std::string& label, const std::string& sentence, bool on, bool disabled) {
-    const float pad = std::round(mui::px(14));
-    const float dot = std::round(mui::px(18));
+    const float pad = std::round(mui::px(12));
+    const float dot = std::round(mui::px(20));
     const float inset = pad + dot + std::round(mui::px(12));
     const float width = ImGui::GetContentRegionAvail().x;
     const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -44,12 +44,15 @@ bool option_row(const char* id, const std::string& label, const std::string& sen
     ImGui::SetCursorScreenPos({at.x + inset, at.y + pad});
     ImGui::BeginGroup();
     const float right = ImGui::GetCursorPosX() + std::max(1.0f, width - inset - pad);
-    mui::strong_wrapped(label.c_str(), right);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(mui::px(8), mui::px(4)));
+    if (on) mui::strong_wrapped(label.c_str(), right);
+    else mui::text_wrapped_at(label, right);
     mui::begin_meta();
-    ImGui::PushStyleColor(ImGuiCol_Text, kTextWeak);
+    ImGui::PushStyleColor(ImGuiCol_Text, on ? mui::kTonal : kTextWeak);
     mui::text_wrapped_at(sentence, right);
     ImGui::PopStyleColor();
     mui::end_meta();
+    ImGui::PopStyleVar();
     ImGui::EndGroup();
     const float height = ImGui::GetItemRectSize().y + pad * 2;
     ImGui::SetCursorScreenPos(at);
@@ -59,10 +62,12 @@ bool option_row(const char* id, const std::string& label, const std::string& sen
     layers.SetCurrentChannel(draw, 0);
     const ImVec2 end(at.x + width, at.y + height);
     const float radius = mui::px(12);
-    const ImVec4 fill = on || hovered ? mui::with_alpha(mui::kEmber, on ? 0.12f : 0.06f) : mui::kPanel;
-    draw->AddRectFilled(at, end, ImGui::GetColorU32(fill), radius);
-    draw->AddRect(at, end, ImGui::GetColorU32(on || focused || hovered ? mui::kEmber : mui::kLine),
-                  radius, focused ? mui::px(2) : 1.0f);
+    if (on) draw->AddRectFilled(at, end, ImGui::GetColorU32(mui::kSecondaryContainer), radius);
+    if (hovered || ImGui::IsItemActive()) {
+        const float opacity = ImGui::IsItemActive() ? 0.12f : 0.08f;
+        draw->AddRectFilled(at, end, ImGui::GetColorU32(mui::with_alpha(mui::kText, opacity)), radius);
+    }
+    if (focused) draw->AddRect(at, end, ImGui::GetColorU32(mui::kEmber), radius, mui::px(2));
     const ImVec2 center(at.x + pad + dot * 0.5f, at.y + height * 0.5f);
     draw->AddCircle(center, dot * 0.5f, ImGui::GetColorU32(on || hovered ? mui::kEmber : kTextWeak), 0, mui::px(1.7f));
     if (on) draw->AddCircleFilled(center, mui::px(5), ImGui::GetColorU32(mui::kEmber));
@@ -150,18 +155,16 @@ void ManagerApp::choose_updates(Updates value) {
 }
 
 void ManagerApp::draw_updates_question() {
-    begin_card("ask-updates");
-    ImGui::PushFont(mui::g_title_font, mui::heading_size());
-    mui::text_wrapped(tr("How should Anvil update?"));
-    ImGui::PopFont();
-    ImGui::Spacing();
+    begin_overview_card("ask-updates", tr("How should Anvil update?"));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(mui::px(8), mui::px(2)));
     // Automatic only while it can work (ADR 0026 point 13); the overlay asks the same.
     if (auto_available() && option_row("ask-auto", tr("Update automatically"), sentence_of(Updates::Auto), false, false)) {
         choose_updates(Updates::Auto);
     }
     if (option_row("ask-notify", tr("Only tell me"), sentence_of(Updates::Notify), false, false)) choose_updates(Updates::Notify);
     if (option_row("ask-off", tr("Never check"), sentence_of(Updates::Off), false, false)) choose_updates(Updates::Off);
-    ImGui::Spacing();
+    ImGui::PopStyleVar();
+    ImGui::Separator();
     mui::begin_meta();
     // ADR 0016: the check also reads the catalog and the team's list here.
     weak_wrapped(tr("With either check, the Manager and the game also read plugin updates, and the Manager reads withdrawn versions when it starts."));

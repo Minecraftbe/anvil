@@ -2,6 +2,7 @@
 
 #include <imgui.h>
 
+#include <cmath>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -11,6 +12,25 @@
 
 // Small drawing helpers the Manager's tabs share.
 namespace anvil::manager::ui {
+
+// Overview groups use filled surfaces. The title belongs to the group it names.
+inline void begin_overview_card(const char* id, const char* title = nullptr, float width = 0.0f) {
+    namespace mui = ::anvil::ui;
+    const float pad = std::round(mui::px(width > 0 ? 16 : 20));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, mui::kRaised);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, mui::px(20));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, pad));
+    ImGui::BeginChild(id, {width, 0}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor();
+    if (title) {
+        ImGui::PushFont(mui::g_title_font, mui::heading_size());
+        mui::text_wrapped(title);
+        ImGui::PopFont();
+        ImGui::Spacing();
+    }
+}
 
 // The state colours of the shared style (src/ui/imgui_colors.hpp).
 using ::anvil::ui::kGood;

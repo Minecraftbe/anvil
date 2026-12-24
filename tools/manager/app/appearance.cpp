@@ -135,7 +135,7 @@ void ManagerApp::apply_accent(bool style_reset) {
     if (!style_reset && !accent_dirty_) return;
     light_theme_ = settings_.theme == "light" || (settings_.theme == "system" && ui::system_light_theme());
     const auto& accent = accent_for(settings_.accent);
-    mui::apply_colors(light_theme_ ? accent.light : accent.colors, light_theme_);
+    mui::apply_colors(light_theme_ ? accent.light : accent.colors, light_theme_, true);
     if (!screenshot_) ui::style_caption(window_, light_theme_);
     accent_dirty_ = false;
 }

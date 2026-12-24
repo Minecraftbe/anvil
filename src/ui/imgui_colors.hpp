@@ -35,6 +35,7 @@ inline ImVec4 kEmberHovered = rgb(lavender.hover);
 inline ImVec4 kEmberActive = rgb(lavender.active);
 inline ImVec4 kOnEmber = rgb(lavender.ink);
 inline ImVec4 kTonal = rgb(lavender.tonal);
+inline ImVec4 kSecondaryContainer = rgb(lavender.checked);
 inline ImVec4 kSel = rgb(lavender.primary, 0.14f);
 inline ImVec4 kTint = rgb(lavender.primary, 0.12f);
 // States: good (loads, allowed), warning (needs a look), bad (failed), info (waits for the next start).
@@ -53,7 +54,7 @@ inline ImVec4 with_alpha(ImVec4 color, float alpha) {
 }
 
 inline constexpr Accent lavender_light{0x64469c, 0x55388b, 0x492d7f, 0xffffff, 0x432675, 0xe7dcff};
-inline void apply_colors(const Accent& accent, bool light = false);
+inline void apply_colors(const Accent& accent, bool light = false, bool tint_surfaces = false);
 
 // Sets the whole style, colours and sizes, at a scale of 1.
 inline void use_anvil_style() {
@@ -87,7 +88,7 @@ inline void use_anvil_style() {
 }
 
 // Apply between frames without resetting DPI-scaled metrics or rebuilding fonts.
-inline void apply_colors(const Accent& accent, bool light) {
+inline void apply_colors(const Accent& accent, bool light, bool tint_surfaces) {
     kBackground = rgb(light ? 0xeff2f5 : 0x0f0d13);
     kWindow = rgb(light ? 0xf7f9fb : 0x141218);
     kPanel = rgb(light ? 0xffffff : 0x211f26);
@@ -108,10 +109,26 @@ inline void apply_colors(const Accent& accent, bool light) {
     kInfo = rgb(light ? 0x174b85 : 0xa8c7fa);
 
     kEmber = rgb(accent.primary);
+    if (tint_surfaces) {
+        // Opaque surfaces keep the same tone over the page and inside scrolling children.
+        const auto neutral = rgb(light ? 0xffffff : 0x101113);
+        const auto surface = [&](float amount) {
+            return ImVec4(neutral.x + (kEmber.x - neutral.x) * amount, neutral.y + (kEmber.y - neutral.y) * amount,
+                          neutral.z + (kEmber.z - neutral.z) * amount, 1.0f);
+        };
+        kBackground = surface(light ? 0.085f : 0.025f);
+        kWindow = surface(light ? 0.018f : 0.055f);
+        kRaised = surface(light ? 0.065f : 0.12f);
+        kFrame = surface(light ? 0.10f : 0.18f);
+        kFrameHovered = surface(light ? 0.15f : 0.23f);
+        kFrameActive = surface(light ? 0.20f : 0.28f);
+        kLine = surface(light ? 0.17f : 0.25f);
+    }
     kEmberHovered = rgb(accent.hover);
     kEmberActive = rgb(accent.active);
     kOnEmber = rgb(accent.ink);
     kTonal = rgb(accent.tonal);
+    kSecondaryContainer = rgb(accent.checked);
     kSel = rgb(accent.primary, 0.14f);
     kTint = rgb(accent.primary, 0.12f);
     ImVec4* c = ImGui::GetStyle().Colors;
@@ -135,7 +152,7 @@ inline void apply_colors(const Accent& accent, bool light) {
     c[ImGuiCol_ScrollbarGrabActive] = kEmber;
     // Native checkboxes use the same accent as the custom switches.
     c[ImGuiCol_CheckMark] = kEmber;
-    c[ImGuiCol_CheckboxSelectedBg] = rgb(accent.checked);
+    c[ImGuiCol_CheckboxSelectedBg] = kSecondaryContainer;
     c[ImGuiCol_SliderGrab] = kEmber;
     c[ImGuiCol_SliderGrabActive] = kEmberHovered;
     // Buttons are secondary by default; primary_button() draws the one main action.
@@ -199,13 +216,13 @@ inline float px(float n) { return n * ImGui::GetFontSize() / kBodyPx; }
 // The solid button: the one action a screen wants ("Play EU4", a dialog's confirm,
 // "Restart now"), using the active accent. A screen shows one (docs/ui-forge-2.md §1,
 // decision 3); a page's own main action is tonal_button, everything else plain.
-inline bool primary_button(const char* label, const ImVec2& size = ImVec2(0, 0)) {
+inline bool primary_button(const char* label, const ImVec2& size = ImVec2(0, 0), float rounding = -1.0f) {
     ImGui::PushStyleColor(ImGuiCol_Button, kEmber);
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kEmberHovered);
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, kEmberActive);
     ImGui::PushStyleColor(ImGuiCol_Border, kEmber);
     ImGui::PushStyleColor(ImGuiCol_Text, kOnEmber);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight());
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, rounding < 0 ? ImGui::GetFrameHeight() : rounding);
     const bool pressed = ImGui::Button(label, size);
     ImGui::PopStyleVar();
     ImGui::PopStyleColor(5);

@@ -829,10 +829,12 @@ void ManagerApp::draw() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, kBackground);
     ImGui::Begin("Anvil Manager", nullptr,
                  ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollbar |
                      ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PopStyleColor();
     ImGui::PopStyleVar(3);
     // The sidebar only once there is a game to start and pages to show.
     const bool shell = package_ && !game_.empty() && !(snapshot_ && !snapshot_->folder.error.empty());
@@ -851,11 +853,13 @@ void ManagerApp::draw() {
         ImGui::EndChild();
         ImGui::SameLine(0, 0);
     }
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));
-    // A page's padding is 20 by 24 px (Forge 2 §6.2).
+    const float gutter = shell ? std::round(mui::px(10)) : 0.0f;
+    ImGui::SetCursorPosY(gutter);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, mui::kWindow);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, shell ? mui::px(28) : 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(::anvil::ui::px(24)), std::round(::anvil::ui::px(20))));
-    ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
-    ImGui::PopStyleVar();
+    ImGui::BeginChild("page", ImVec2(-gutter, -gutter), ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::PopStyleVar(2);
     ImGui::PopStyleColor();
     if (!package_) {
         ::anvil::ui::title("Anvil Manager " ANVIL_VERSION);
@@ -894,8 +898,8 @@ void ManagerApp::draw_sidebar(bool rail) {
     const float play_text = ImGui::CalcTextSize(play_word).x;
     const bool show_icon = !running_ && play_text + 3.5f * ImGui::GetFontSize() < play_width;
     const std::string play = rail || show_icon ? "###play" : std::string(play_word) + "###play";
-    const ImVec2 play_size(play_width, ImGui::GetFrameHeight() + style.FramePadding.y);
-    if (yields ? ImGui::Button(play.c_str(), play_size) : primary_button(play.c_str(), play_size)) {
+    const ImVec2 play_size(play_width, std::round(52 * px));
+    if (yields ? ImGui::Button(play.c_str(), play_size) : primary_button(play.c_str(), play_size, std::round(16 * px))) {
         const bool started = launch_game(gog_start);
         launcher_opened_ = started && gog_;
         if (!started && gog_) {
@@ -1280,13 +1284,7 @@ void ManagerApp::draw_overview_tab() {
         const float gap = std::round(mui::px(12));
         const float width = std::floor((ImGui::GetContentRegionAvail().x - gap * 2) / 3);
         const auto tile = [&](const char* id, Tone tile_tone, size_t n, const std::string& label) {
-            ImGui::PushStyleColor(ImGuiCol_ChildBg, ::anvil::ui::kPanel);
-            ImGui::PushStyleColor(ImGuiCol_Border, kLine);
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(mui::px(16)), std::round(mui::px(14))));
-            ImGui::BeginChild(id, ImVec2(width, 0), ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_Borders,
-                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-            ImGui::PopStyleVar();
-            ImGui::PopStyleColor(2);
+            begin_overview_card(id, nullptr, width);
             const ImVec2 at = ImGui::GetCursorScreenPos();
             ::anvil::ui::draw_icon_square(ImGui::GetWindowDrawList(), at, tile_tone);
             ImGui::SetCursorScreenPos(ImVec2(at.x + ::anvil::ui::banner_indent(), at.y));
@@ -1313,8 +1311,7 @@ void ManagerApp::draw_overview_tab() {
         const std::vector<mui::LookItem> items = model != nullptr ? mui::needs_look(*model) : std::vector<mui::LookItem>{};
         const bool later = update.state == UpdateState::Later;
         if (!items.empty() || later) {
-            ::anvil::ui::section(tr("Needs a look"));
-            begin_card("looks");
+            begin_overview_card("looks", tr("Needs a look"));
             if (later && row("update", Tone::Info,
                              update.pin ? trf("Anvil {0} is out", {update.to}) : trf("Anvil {0} is ready to install", {update.to}),
                              update.pin ? trf("You have {0}.", {update.from})
@@ -1362,8 +1359,7 @@ void ManagerApp::draw_overview_tab() {
     }
 
     // 5. Since last time: the last start's crash, plugin updates in the catalog, a newer Anvil.
-    ::anvil::ui::section(tr("Since last time"));
-    begin_card("since");
+    begin_overview_card("since", tr("Since last time"));
     bool any = false;
     if (snapshot_->last_start_crashed && !snapshot_->crashes.empty()) {
         any = true;
@@ -1407,8 +1403,7 @@ void ManagerApp::draw_overview_tab() {
     // 6. At the next start: what loads and what Anvil does first (the lines that
     // stood above the Plugins list).
     if (installed && report) {
-        ::anvil::ui::section(tr("At the next start"));
-        begin_card("next-start");
+        begin_overview_card("next-start", tr("At the next start"));
         const auto next_row = [&](Tone row_tone, const std::string& text) {
             const float g = std::round(ImGui::GetTextLineHeight() * 0.8f);
             const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -1453,8 +1448,7 @@ void ManagerApp::draw_overview_tab() {
     }
 
     // 7. Installation: the facts, then Repair..., Open the folder and, quiet at the right, Uninstall...
-    ::anvil::ui::section(tr("Installation"));
-    begin_card("installation");
+    begin_overview_card("installation", tr("Installation"));
     const std::string folder = u8(game_);
     if (begin_facts("installed")) {
         ImGui::TableNextRow();
@@ -1632,8 +1626,11 @@ void ManagerApp::draw_install_state() {
         break;
     }
     ImGui::Spacing();
-    begin_banner("state", tone);
-    mui::strong_wrapped(state.c_str());
+    begin_overview_card("state");
+    const auto icon = ImGui::GetCursorScreenPos();
+    mui::tone_glyph(ImGui::GetWindowDrawList(), icon, mui::px(24), tone);
+    ImGui::Indent(mui::px(36));
+    wrapped(state);
     if (inst.dll != Installation::Dll::Foreign && !inst.legacy.empty()) {
         // A replace that was interrupted (M2, #541): installing finishes it.
         wrapped(trf("{0} is installed in this folder. Anvil replaces it: its files move to {1}, and "
@@ -1680,15 +1677,19 @@ void ManagerApp::draw_install_state() {
     if (unknown_dll) checkbox(tr("Replace the other version.dll"), &replace_foreign_dll_);
     const bool nothing = inst.intact() && inst.dll_version == version && inst.manager_current;
     ImGui::BeginDisabled(nothing || (unknown_dll && !replace_foreign_dll_));
-    // Installing or repairing is the view's main action while there is something to do.
-    if (nothing ? ImGui::Button((label + "###install").c_str()) : primary_button((label + "###install").c_str())) start_plan(false);
+    const std::string action = label + "###install";
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(mui::px(22), mui::px(10)));
+    const bool install = nothing ? ImGui::Button(action.c_str()) : primary_button(action.c_str());
+    ImGui::PopStyleVar();
+    if (install) start_plan(false);
     ImGui::EndDisabled();
     if (nothing) {
         ImGui::SameLine();
         weak(tr("nothing to repair"));
     }
     ImGui::EndDisabled();
-    end_banner(tone);
+    ImGui::Unindent(mui::px(36));
+    end_card();
     ImGui::Spacing();
 }
 

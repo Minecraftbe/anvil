@@ -1,6 +1,7 @@
 #include "window_chrome.hpp"
 
 #include "core/log.hpp"
+#include "ui/imgui_colors.hpp"
 
 #include <dwmapi.h>
 #include <objbase.h>
@@ -45,7 +46,9 @@ void style_caption(HWND window, bool light) {
     DwmSetWindowAttribute(window, kDarkMode, &dark, sizeof(dark));
     const int round = 2;  // DWMWCP_ROUND
     DwmSetWindowAttribute(window, kCorners, &round, sizeof(round));
-    const COLORREF surface = light ? RGB(239, 242, 245) : RGB(15, 13, 19);
+    const auto& background = ::anvil::ui::kBackground;
+    const COLORREF surface = RGB(std::lround(background.x * 255), std::lround(background.y * 255),
+                                 std::lround(background.z * 255));
     DwmSetWindowAttribute(window, kCaptionColor, &surface, sizeof(surface));
     caption_activity(window, GetActiveWindow() == window);
 }
