@@ -156,7 +156,18 @@ void ManagerApp::draw_appearance() {
     ImGui::Spacing();
     const float em = ImGui::GetFontSize();
     const float reset_width = mui::button_width(tr("Reset"));
-    const bool wide = ImGui::GetContentRegionAvail().x > 30 * em + reset_width;
+    struct Weight { int value; const char* label; };
+    constexpr Weight weights[] = {{400, N_("Regular")}, {600, N_("Semibold")}, {700, N_("Bold")}};
+    int weight = settings_.font_weight;
+    const char* current = nullptr;
+    float weight_width = ImGui::CalcTextSize(tr("Font weight")).x;
+    for (const auto& option : weights) {
+        const char* label = tr(option.label);
+        if (option.value == weight) current = label;
+        weight_width = std::max(weight_width, mui::button_width(label) + ImGui::GetFrameHeight());
+    }
+    const float available = ImGui::GetContentRegionAvail().x;
+    const bool wide = available > 31 * em + weight_width + reset_width;
     if (wide) ImGui::BeginGroup();
     mui::strong(tr("Font"));
     const float font_width = std::min(ImGui::GetContentRegionAvail().x, 21.0f * ImGui::GetFontSize());
@@ -194,6 +205,20 @@ void ManagerApp::draw_appearance() {
         ImGui::SameLine(0, em);
         ImGui::BeginGroup();
     }
+    mui::strong(tr("Font weight"));
+    ImGui::SetNextItemWidth(std::min(available, weight_width));
+    if (ImGui::BeginCombo("##font-weight", current)) {
+        for (const auto& option : weights) {
+            if (ImGui::Selectable(tr(option.label), weight == option.value)) weight = option.value;
+            if (weight == option.value) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    if (wide) {
+        ImGui::EndGroup();
+        ImGui::SameLine(0, em);
+        ImGui::BeginGroup();
+    }
     mui::strong(tr("Font size"));
     int size = settings_.font_size;
     ImGui::SetNextItemWidth(6.0f * ImGui::GetFontSize());
@@ -222,13 +247,14 @@ void ManagerApp::draw_appearance() {
     weak("Aa Bb Cc   0123456789   1.37.5");
     mui::end_meta();
     mui::end_card();
-    if (!screenshot_ && (size != settings_.font_size || family != settings_.font ||
+    if (!screenshot_ && (weight != settings_.font_weight || size != settings_.font_size || family != settings_.font ||
                          settings_.accent != accent->id || settings_.theme != theme)) {
         accent_dirty_ = settings_.accent != accent->id || settings_.theme != theme;
         settings_.theme = theme;
         settings_.accent = accent->id;
         settings_.font = family;
         settings_.font_size = size;
+        settings_.font_weight = weight;
         std::string error;
         save_manager_settings(settings_, error);
     }

@@ -115,6 +115,8 @@ ManagerSettings load_manager_settings() {
         settings.asked_releases = table["asked_releases"].value_or(false);
         settings.benchmark_first_arm = table["benchmark_first_arm"].value_or(std::string());
         settings.update_not_now = table["update_not_now"].value_or(std::string());
+        const int weight = table["font_weight"].value_or(400);
+        if (weight == 600 || weight == 700) settings.font_weight = weight;
         const int size = table["font_size"].value_or(ManagerSettings::default_font_size);
         const auto family = table["font_family"].value_or(std::string());
         settings.accent = table["accent"].value_or(settings.accent);
@@ -147,6 +149,7 @@ bool save_manager_settings(const ManagerSettings& settings, std::string& error) 
     }
     toml::table table;
     table.insert("game_folder", utf8(settings.game_folder));
+    table.insert("font_weight", settings.font_weight);
     table.insert("font_size", settings.font_size);
     table.insert("font_family", settings.font->name);
     table.insert("accent", settings.accent);

@@ -28,10 +28,10 @@ struct FontFile {
 };
 struct ManagerFont {
     std::string name;
-    FontFile regular, bold;
+    FontFile regular, semibold, bold;
     std::string local_name;
 };
-inline const ManagerFont default_ui_font{"Segoe UI", {L"segoeui.ttf"}, {L"seguisb.ttf"}, {}};
+inline const ManagerFont default_ui_font{"Segoe UI", {L"segoeui.ttf"}, {L"seguisb.ttf"}, {L"segoeuib.ttf"}, {}};
 const std::vector<ManagerFont>& installed_fonts();
 
 // The Manager's own settings, per Windows user: %LOCALAPPDATA%\Anvil\manager.toml.
@@ -51,6 +51,7 @@ struct ManagerSettings {
     // Manager carries another version. "" for none.
     std::string update_not_now;
     static constexpr int default_font_size = 19, min_font_size = 16, max_font_size = 24;
+    int font_weight = 400;
     int font_size = default_font_size;  // Manager body text before Windows DPI scaling
     const ManagerFont* font = &default_ui_font;
     std::string accent = "lavender";

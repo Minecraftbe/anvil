@@ -9,6 +9,16 @@
 status = "draft"
 
 [text]
+"Appearance" = "显示设置"
+"Typography" = "文字样式"
+"Font" = "字体"
+"Font size" = "字号"
+"Font weight" = "字重"
+"Regular" = "常规 (400)"
+"Semibold" = "较重 (600)"
+"Bold" = "重 (700)"
+"Search fonts" = "搜索字体"
+"No matching fonts" = "没有匹配的字体"
 "(input)" = "（输入）"
 "(not readable)" = "（无法读取）"
 "(the report's text cannot be read)" = "（无法读取报告的文本）"

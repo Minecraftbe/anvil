@@ -155,7 +155,7 @@ MappedFont map_system_font(const fs::path& path) {
     return font;
 }
 
-void load_fonts(float scale, const ManagerFont& family) {
+void load_fonts(float scale, const ManagerFont& family, int weight) {
     ImGuiIO& io = ImGui::GetIO();
     io.Fonts->Clear();
     wchar_t windows[MAX_PATH] = {};
@@ -176,35 +176,49 @@ void load_fonts(float scale, const ManagerFont& family) {
     default: break;
     }
     const MappedFont mapped = cjk.size > 0 && system != nullptr ? map_system_font(fonts / system) : MappedFont{};
-    // The language's font of Windows, into a Latin font that has Anvil's own.
-    const auto merge_windows = [&](ImFont* font, float size) {
-        if (font == nullptr || mapped.view == nullptr) return;
+    // The bundled subset is regular only. Prefer a system bold face for heavier text.
+    MappedFont heavy;
+    if (weight > 400 && cjk.size > 0) {
+        switch (g_fonts_language) {
+        case anvil::i18n::Language::SimplifiedChinese: heavy = map_system_font(fonts / L"msyhbd.ttc"); break;
+        case anvil::i18n::Language::TraditionalChinese: heavy = map_system_font(fonts / L"msjhbd.ttc"); break;
+        case anvil::i18n::Language::Japanese: heavy = map_system_font(fonts / L"YuGothB.ttc"); break;
+        case anvil::i18n::Language::Korean: heavy = map_system_font(fonts / L"malgunbd.ttf"); break;
+        default: break;
+        }
+    }
+    const auto merge_windows = [&](ImFont* font, float size, const MappedFont& source) {
+        if (font == nullptr || source.view == nullptr) return;
         ImFontConfig windows_font;
         windows_font.MergeMode = true;
         windows_font.DstFont = font;
         windows_font.FontDataOwnedByAtlas = false;  // the mapped view
         windows_font.OversampleH = 1;
         windows_font.PixelSnapH = true;
-        io.Fonts->AddFontFromMemoryTTF(const_cast<void*>(mapped.view), mapped.size, size, &windows_font);
+        io.Fonts->AddFontFromMemoryTTF(const_cast<void*>(source.view), source.size, size, &windows_font);
     };
-    const auto add = [&](const FontFile& file, float size) {
-        ImFont* font = anvil::ui::add_font(*io.Fonts, fonts / file.path, size, scale, cjk, file.index);
-        merge_windows(font, size);
+    const auto add = [&](const FontFile& file, float size, bool weighted = true) {
+        ImFont* font = anvil::ui::add_font(*io.Fonts, fonts / file.path, size, scale, {}, file.index);
+        if (weighted) merge_windows(font, size, heavy);
+        anvil::ui::merge_cjk(*io.Fonts, font, size, scale, cjk);
+        merge_windows(font, size, mapped);
         return font;
     };
     // The type scale (docs/ui-forge-2.md §4): body 19 px. Since ImGui 1.92 a font
     // draws at any size, so the semibold one is loaded once at the body's size and
     // drawn at the title's, the heading's and the names' sizes (forge_widgets.hpp).
     float body = std::round(anvil::ui::kBodyPx * scale);
-    const bool available = add(family.regular, body) != nullptr;
+    const FontFile& face = weight == 700 ? family.bold : weight == 600 ? family.semibold : family.regular;
+    const bool available = add(face, body) != nullptr || (weight != 400 && add(family.regular, body) != nullptr);
     if (!available) {
         ImFont* fallback = anvil::ui::add_text_font(*io.Fonts, fonts, body, scale, cjk);
-        merge_windows(fallback, body);
+        merge_windows(fallback, body, mapped);
     }
     anvil::ui::g_body_size = body;
-    anvil::ui::g_title_font = add(available ? family.bold : default_ui_font.bold, body);
+    const auto& titles = available ? family : default_ui_font;
+    anvil::ui::g_title_font = add(weight > 400 ? titles.bold : titles.semibold, body);
     // Logs and crash reports: Consolas at 16 px, or the text's font.
-    anvil::ui::g_mono_font = add({L"consola.ttf"}, std::round(16.0f * scale));
+    anvil::ui::g_mono_font = add({L"consola.ttf"}, std::round(16.0f * scale), false);
     anvil::ui::use_anvil_style();
     ImGui::GetStyle().ScaleAllSizes(scale);
     ImGui::GetStyle().FontSizeBase = body;
@@ -564,7 +578,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     auto app = std::make_unique<ManagerApp>(window, std::move(package), package_error, game, screenshot,
                                             shot ? ManagerApp::Relaunched{} : relaunched);
     g_app = app.get();
-    int loaded_font_size = 0;
+    int loaded_font_size = 0, loaded_weight = 0;
     const ManagerFont* loaded_family = nullptr;
 
     // The screenshot mode: the tabs to draw, each given frames to settle after
@@ -610,12 +624,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             graphics.create_target();
         }
         const bool reload = g_fonts_dirty || g_fonts_language != anvil::i18n::language() ||
-                            loaded_font_size != app->font_size() || loaded_family != app->font_family();
+                            loaded_weight != app->font_weight() || loaded_font_size != app->font_size() || loaded_family != app->font_family();
         if (reload) {
             ImGui_ImplDX11_InvalidateDeviceObjects();
             loaded_font_size = app->font_size();
+            loaded_weight = app->font_weight();
             loaded_family = app->font_family();
-            load_fonts(g_scale * (loaded_font_size / anvil::ui::kBodyPx), *loaded_family);
+            load_fonts(g_scale * (loaded_font_size / anvil::ui::kBodyPx), *loaded_family, loaded_weight);
             g_fonts_dirty = false;
         }
         app->apply_accent(reload);

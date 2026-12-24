@@ -70,10 +70,12 @@ std::vector<ManagerFont> enumerate_fonts() {
         if (name.empty() || name == default_ui_font.name || name.front() == '@') continue;
         const auto regular = resolve_face(*family.Get(), DWRITE_FONT_WEIGHT_NORMAL);
         if (regular.path.empty()) continue;
-        auto bold = resolve_face(*family.Get(), DWRITE_FONT_WEIGHT_SEMI_BOLD);
-        if (bold.path.empty()) bold = regular;
+        auto semibold = resolve_face(*family.Get(), DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        if (semibold.path.empty()) semibold = regular;
+        auto bold = resolve_face(*family.Get(), DWRITE_FONT_WEIGHT_BOLD);
+        if (bold.path.empty()) bold = semibold;
         const auto local = localized ? family_name(*family.Get(), locale) : std::string();
-        result.push_back({name, regular, bold, local == name ? std::string() : local});
+        result.push_back({name, regular, semibold, bold, local == name ? std::string() : local});
     }
     std::sort(result.begin(), result.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
     return result;

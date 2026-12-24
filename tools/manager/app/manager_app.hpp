@@ -100,6 +100,7 @@ public:
     // The running work in the window's title and on its taskbar button. draw() calls it, and the
     // main loop too while the window is hidden or minimized and draw() does not run.
     void show_work();
+    int font_weight() const { return settings_.font_weight; }
     int font_size() const { return settings_.font_size; }
     const ManagerFont* font_family() const { return settings_.font; }
     void apply_accent(bool style_reset);
