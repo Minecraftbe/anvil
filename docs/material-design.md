@@ -3,12 +3,11 @@
 | Ref | Purpose |
 | --- | --- |
 | `origin/main` | Default branch of Minecraftbe/anvil. Use GitHub **Sync fork → Update branch** to follow happy-dwarf-team/anvil. Keep the upstream tree and commit history intact. |
-| `origin/Material-Design` | All fork development, UI commits, documentation and workflow changes. Use this branch for local work. |
+| `origin/material-design` | All fork development, UI commits, documentation and workflow changes. Use this branch for local work. |
 | `upstream/main` | Read-only comparison with happy-dwarf-team/anvil. Never push upstream. |
-| `feat/material-ui` | Earlier work at `74ff591`, already included in Material-Design. Retained for reference. |
 
 The default branch shows the upstream README and AGENTS.md. Switch to
-`Material-Design` before working on the fork. GitHub Actions is **disabled for
+`material-design` before working on the fork. GitHub Actions is **disabled for
 the entire fork**, including manual builds. Upstream main has push-triggered
 release and build jobs and scheduled workflows. The disabled files on this
 branch cannot protect main. Keep the repository setting off when syncing.
@@ -18,7 +17,7 @@ branch cannot protect main. Keep the repository setting off when syncing.
 Use PowerShell 7. This clone already has both remotes.
 
 ```powershell
-git clone --branch Material-Design https://github.com/Minecraftbe/anvil.git anvil
+git clone --branch material-design https://github.com/Minecraftbe/anvil.git anvil
 Set-Location anvil
 git remote add --no-tags -t main upstream https://github.com/happy-dwarf-team/anvil.git
 git fetch upstream
@@ -32,7 +31,7 @@ any failure. The fetch into local main below permits fast-forwards only and
 leaves the UI branch checked out.
 
 ```powershell
-git switch Material-Design
+git switch material-design
 git status -sb
 git remote -v
 git fetch --no-tags origin
@@ -45,7 +44,7 @@ If the fork has unique commits on main, inspect them before proceeding.
 
 ```powershell
 git fetch --no-tags origin refs/heads/main:refs/heads/main
-git merge --ff-only origin/Material-Design
+git merge --ff-only origin/material-design
 git log --oneline HEAD..origin/main
 git diff --stat HEAD...origin/main
 git merge --no-ff --no-commit origin/main
@@ -62,16 +61,33 @@ git diff --cached --stat
 git diff --cached --check
 git diff --cached
 git commit
-git diff --check origin/Material-Design HEAD
+git diff --check origin/material-design HEAD
 git remote get-url --push origin
-git push origin Material-Design
+git push origin material-design
 ```
 
 In the commit editor, include the upstream range, affected areas, resolutions and checks. For local,
-unpublished commits on a private topic branch, use `git rebase origin/Material-Design`
+unpublished commits on a private topic branch, use `git rebase origin/material-design`
 after fetching. Resolve conflicts and run `git rebase --continue`, or cancel with
 `git rebase --abort`. Rebasing published UI history changes commit IDs and
 requires separate approval. The migration exception has expired.
+
+## Branch rename and cleanup
+
+GitHub renamed the UI branch to `material-design` at `9fe4f1a`. On Windows
+the local rename used a temporary name to change case. The origin fetch rule
+and tracking branch now use lowercase. The old `feat/material-ui` branch had
+zero unique commits. Its tip `74ff591` remains an ancestor of the UI branch.
+Both the local and remote branch names were removed.
+
+```powershell
+git branch -avv
+git config --get-all remote.origin.fetch
+git ls-remote --heads origin
+git merge-base --is-ancestor 74ff591 origin/material-design
+```
+
+The commands below preserve the original branch spelling for historical accuracy.
 
 ## Migration record
 

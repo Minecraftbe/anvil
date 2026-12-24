@@ -5,7 +5,7 @@
 
 > **Personal fork of [happy-dwarf-team/anvil](https://github.com/happy-dwarf-team/anvil).** Open **Appearance** in the Manager sidebar to choose Light, Dark or System, pick an accent, search installed Windows fonts and adjust size and weight. Before selecting a game folder, expand **Appearance** on the first screen. The in-game panel has its own Light or Dark button for the current session. Plugin loading, the SDK, permissions and the built-in updater still follow upstream.
 >
-> **Develop on [Material-Design](https://github.com/Minecraftbe/anvil/tree/Material-Design).** The default branch `main` tracks upstream via Sync fork. GitHub Actions is disabled across this fork, including manual builds. The release badge links to upstream. See [branch setup, affected files and sync commands](docs/material-design.md).
+> **Develop on [material-design](https://github.com/Minecraftbe/anvil/tree/material-design).** The default branch `main` tracks upstream via Sync fork. GitHub Actions is disabled across this fork, including manual builds. The release badge links to upstream. See [branch setup, affected files and sync commands](docs/material-design.md).
 
 **Plugins for Europa Universalis IV, without touching `eu4.exe`.** Anvil is a `version.dll` that
 sits next to the game and loads plugins that make EU4 faster, add features or help modders. Steam

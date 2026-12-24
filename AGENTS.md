@@ -22,14 +22,14 @@ Keep the upstream behavior of the EU4 1.37.5 plugin loader intact.
 
 ## Commits and delivery
 
-- Work on `Material-Design` in Minecraftbe/anvil. Check the branch before editing.
+- Work on `material-design` in Minecraftbe/anvil. Check the branch before editing.
   Keep `main` identical to upstream via Sync fork. All fork changes, including
-  these instructions, belong on `Material-Design`.
+  these instructions, belong on `material-design`.
 - Make small Conventional Commits. Describe the purpose, affected components
   and verification in each commit. Preserve individual commits. Review the
   diff and run `git diff --check` before pushing.
 - Verify that origin points to https://github.com/Minecraftbe/anvil.git and
-  push with `git push origin Material-Design`. If HTTPS authentication fails,
+  push with `git push origin material-design`. If HTTPS authentication fails,
   report it and keep using origin. Do not switch to SSH or change credentials
   without the owner's request.
 - Follow [the branch guide](docs/material-design.md) after an upstream sync.
@@ -42,7 +42,7 @@ Keep the upstream behavior of the EU4 1.37.5 plugin loader intact.
 
 - GitHub Actions is disabled across the fork. Keep it disabled. The default
   branch contains upstream publishing and scheduled jobs. The manual workflow
-  on `Material-Design` is dormant. If a build is requested, explain this
+  on `material-design` is dormant. If a build is requested, explain this
   constraint and agree on a safe cloud build arrangement with the owner first.
 - Do not configure, compile, run CTest or generate screenshots locally unless
   the owner explicitly requests local validation. Keep local checks to source
