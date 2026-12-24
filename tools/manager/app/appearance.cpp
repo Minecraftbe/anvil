@@ -103,7 +103,8 @@ void theme_picker(std::string& theme, const AccentOption& accent) {
 const AccentOption* accent_picker(const AccentOption* selected, bool light) {
     const float em = ImGui::GetFontSize();
     const float gap = ImGui::GetStyle().ItemSpacing.x;
-    const float step = std::min(2.6f * em, std::floor((ImGui::GetContentRegionAvail().x - 5 * gap) / 6));
+    const float available = ImGui::GetContentRegionAvail().x;
+    const float step = std::max(1.0f, std::min(2.6f * em, std::floor((available - 5 * gap) / 6)));
     for (const auto& option : accents) {
         if (&option != accents) ImGui::SameLine();
         if (ImGui::InvisibleButton(option.id, {step, step}, ImGuiButtonFlags_EnableNav)) selected = &option;
@@ -121,7 +122,10 @@ const AccentOption* accent_picker(const AccentOption* selected, bool light) {
         }
         if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) ImGui::SetTooltip("%s", tr(option.label));
     }
-    if (ImGui::GetContentRegionAvail().x > 27 * em) ImGui::SameLine();
+    if (available > 6 * (step + gap) + ImGui::CalcTextSize(tr(selected->label)).x) {
+        ImGui::SameLine();
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::round((step - em) * 0.5f));
+    }
     weak(tr(selected->label));
     return selected;
 }
@@ -170,13 +174,14 @@ void ManagerApp::draw_appearance() {
         if (filtered || ImGui::IsWindowAppearing()) ImGui::SetScrollY(0);
         bool found = false;
         const auto row = [&](const ManagerFont& font) {
-            if (!search.PassFilter(font.name.c_str())) return;
+            const std::string label = font.local_name.empty() ? font.name : font.name + " · " + font.local_name;
+            if (!search.PassFilter(label.c_str())) return;
             found = true;
-            if (ImGui::Selectable(font.name.c_str(), family == &font)) {
+            if (ImGui::Selectable(label.c_str(), family == &font)) {
                 family = &font;
                 ImGui::CloseCurrentPopup();
             }
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", font.name.c_str());
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", label.c_str());
         };
         row(default_ui_font);
         for (const auto& font : installed_fonts()) row(font);

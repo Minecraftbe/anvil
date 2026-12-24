@@ -11,12 +11,12 @@ namespace anvil::manager {
 namespace {
 using Microsoft::WRL::ComPtr;
 
-std::string family_name(IDWriteFontFamily& family) {
+std::string family_name(IDWriteFontFamily& family, const wchar_t* locale) {
     ComPtr<IDWriteLocalizedStrings> names;
     if (FAILED(family.GetFamilyNames(&names)) || !names->GetCount()) return {};
     UINT32 index = 0, length = 0;
     BOOL found = FALSE;
-    if (FAILED(names->FindLocaleName(L"en-us", &index, &found)) || !found) index = 0;
+    if (FAILED(names->FindLocaleName(locale, &index, &found)) || !found) index = 0;
     if (FAILED(names->GetStringLength(index, &length)) || !length || length > 256) return {};
     std::wstring name(length + 1, L'\0');
     if (FAILED(names->GetString(index, name.data(), length + 1))) return {};
@@ -61,16 +61,19 @@ std::vector<ManagerFont> enumerate_fonts() {
                                    reinterpret_cast<IUnknown**>(factory.GetAddressOf()))) ||
         FAILED(factory->GetSystemFontCollection(&collection))) return {};
     std::vector<ManagerFont> result;
+    wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
+    const bool localized = GetUserDefaultLocaleName(locale, LOCALE_NAME_MAX_LENGTH) > 0;
     for (UINT32 i = 0; i < collection->GetFontFamilyCount(); ++i) {
         ComPtr<IDWriteFontFamily> family;
         if (FAILED(collection->GetFontFamily(i, &family))) continue;
-        const auto name = family_name(*family.Get());
+        const auto name = family_name(*family.Get(), L"en-us");
         if (name.empty() || name == default_ui_font.name || name.front() == '@') continue;
         const auto regular = resolve_face(*family.Get(), DWRITE_FONT_WEIGHT_NORMAL);
         if (regular.path.empty()) continue;
         auto bold = resolve_face(*family.Get(), DWRITE_FONT_WEIGHT_SEMI_BOLD);
         if (bold.path.empty()) bold = regular;
-        result.push_back({name, regular, bold});
+        const auto local = localized ? family_name(*family.Get(), locale) : std::string();
+        result.push_back({name, regular, bold, local == name ? std::string() : local});
     }
     std::sort(result.begin(), result.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
     return result;
