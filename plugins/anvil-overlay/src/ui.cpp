@@ -1396,7 +1396,7 @@ void build_fonts(double font_scale, anvil::i18n::Language language) {
     const anvil::i18n::FontData cjk = anvil::i18n::cjk_font(language);
     const float scale = static_cast<float>(font_scale);
     // The type scale (docs/ui-forge-2.md §4): body 19 px, as in the Manager.
-    float size = static_cast<float>(anvil::ui::kBodyPx * font_scale);
+    float size = std::round(anvil::ui::kBodyPx * scale);
     anvil::ui::add_text_font(*io.Fonts, folder, size, scale, cjk);
     anvil::ui::g_body_size = size;
     // Titles, headings and names: Segoe UI Semibold at the body's size, drawn at
@@ -1517,6 +1517,7 @@ bool ensure_imgui(IDirect3DDevice9* device) {
         build_fonts(wanted, language);
         ImGui::GetStyle() = u.base_style;
         ImGui::GetStyle().ScaleAllSizes(static_cast<float>(wanted));
+        ImGui::GetStyle().FontSizeBase = anvil::ui::g_body_size;
         u.font_scale = wanted;
         u.font_language = language;
     }

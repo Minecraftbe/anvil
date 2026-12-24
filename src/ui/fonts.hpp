@@ -6,6 +6,7 @@
 
 #include <imgui.h>
 
+#include <cmath>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -23,8 +24,9 @@ inline void merge_cjk(ImFontAtlas& atlas, ImFont* font, float size, float scale,
     merge.PixelSnapH = true;
     // Source Han Sans fills more of its height with its ascent and
     // descent than Segoe UI, so the same size draws smaller ideographs.
-    merge.GlyphOffset.y = 1.0f * scale;
-    atlas.AddFontFromMemoryTTF(const_cast<void*>(cjk.data), static_cast<int>(cjk.size), size * 1.12f, &merge);
+    merge.GlyphOffset.y = std::round(scale);
+    merge.RasterizerMultiply = 1.08f;
+    atlas.AddFontFromMemoryTTF(const_cast<void*>(cjk.data), static_cast<int>(cjk.size), std::round(size * 1.12f), &merge);
 }
 
 // The font of `file` at `size`, the subset merged into it; null when there is no such file.
@@ -34,6 +36,7 @@ inline ImFont* add_font(ImFontAtlas& atlas, const std::filesystem::path& file, f
     if (!std::filesystem::is_regular_file(file, ec)) return nullptr;
     ImFontConfig config;
     config.OversampleH = 2;
+    config.RasterizerMultiply = 1.06f;
     const auto name = file.u8string();  // ImGui opens it as UTF-8
     ImFont* font = atlas.AddFontFromFileTTF(reinterpret_cast<const char*>(name.c_str()), size, &config);
     merge_cjk(atlas, font, size, scale, cjk);
@@ -48,7 +51,7 @@ inline ImFont* add_text_font(ImFontAtlas& atlas, const std::filesystem::path& fo
     for (const wchar_t* name : {L"segoeui.ttf", L"tahoma.ttf", L"arial.ttf"}) {
         if (ImFont* font = add_font(atlas, folder / name, size, scale, cjk)) return font;
     }
-    size = 13.0f * scale;
+    size = std::round(13.0f * scale);
     ImFontConfig config;
     config.SizePixels = size;
     ImFont* font = atlas.AddFontDefault(&config);

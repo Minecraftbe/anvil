@@ -53,6 +53,7 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <sstream>
 #include <memory>
@@ -194,7 +195,7 @@ void load_fonts(float scale, const ManagerFont& family) {
     // The type scale (docs/ui-forge-2.md §4): body 19 px. Since ImGui 1.92 a font
     // draws at any size, so the semibold one is loaded once at the body's size and
     // drawn at the title's, the heading's and the names' sizes (forge_widgets.hpp).
-    float body = anvil::ui::kBodyPx * scale;
+    float body = std::round(anvil::ui::kBodyPx * scale);
     const bool available = add(family.regular, body) != nullptr;
     if (!available) {
         ImFont* fallback = anvil::ui::add_text_font(*io.Fonts, fonts, body, scale, cjk);
@@ -203,9 +204,10 @@ void load_fonts(float scale, const ManagerFont& family) {
     anvil::ui::g_body_size = body;
     anvil::ui::g_title_font = add(available ? family.bold : L"seguisb.ttf", body);
     // Logs and crash reports: Consolas at 16 px, or the text's font.
-    anvil::ui::g_mono_font = add(L"consola.ttf", 16.0f * scale);
+    anvil::ui::g_mono_font = add(L"consola.ttf", std::round(16.0f * scale));
     anvil::ui::use_anvil_style();
     ImGui::GetStyle().ScaleAllSizes(scale);
+    ImGui::GetStyle().FontSizeBase = body;
 }
 
 bool is_button_message(UINT message) {
