@@ -11,9 +11,8 @@
 
 namespace anvil::manager::ui {
 
-// Once, after the window is created: dark mode, round corners, the caption in
-// `bg0` (the sidebar's colour) and the colours of an active window.
-void style_caption(HWND window);
+void style_caption(HWND window, bool light = false);
+bool system_light_theme();
 
 // On WM_NCACTIVATE: the border in `border` and the caption's text in `text` while
 // the window is active, `line` and `text_dim` while it is not. Windows 10 ignores

@@ -2233,13 +2233,20 @@ namespace {
 struct AccentOption {
     const char* id;
     const char* label;
-    ::anvil::ui::Accent colors;
+    mui::Accent colors, light;
 };
 constexpr AccentOption accents[] = {
-    {"lavender", N_("Lavender"), ::anvil::ui::lavender},
-    {"blue", N_("Sky blue"), {0xabc7ff, 0xd0e1ff, 0x8fb2ef, 0x002f65, 0xd7e3ff, 0x374d71}},
-    {"mint", N_("Mint"), {0x83dbc4, 0xa2ebd8, 0x6ac4ad, 0x00382e, 0xb2f5e2, 0x285449}},
-    {"peach", N_("Peach"), {0xffb68c, 0xffd2b8, 0xf19c69, 0x512300, 0xffdbc8, 0x66412c}},
+    {"lavender", N_("Lavender"), mui::lavender, mui::lavender_light},
+    {"blue", N_("Sky blue"), {0xabc7ff, 0xd0e1ff, 0x8fb2ef, 0x002f65, 0xd7e3ff, 0x374d71},
+     {0x235ba4, 0x184e93, 0x0b417e, 0xffffff, 0x10386c, 0xd8e5ff}},
+    {"mint", N_("Mint"), {0x83dbc4, 0xa2ebd8, 0x6ac4ad, 0x00382e, 0xb2f5e2, 0x285449},
+     {0x006957, 0x005b4c, 0x004c3f, 0xffffff, 0x004436, 0xc4f0e3}},
+    {"peach", N_("Peach"), {0xffb68c, 0xffd2b8, 0xf19c69, 0x512300, 0xffdbc8, 0x66412c},
+     {0x944719, 0x813b11, 0x6d310c, 0xffffff, 0x652906, 0xffdec9}},
+    {"rose", N_("Rose"), {0xffb1c9, 0xffd3e1, 0xef96b5, 0x571434, 0xffdae6, 0x653448},
+     {0x963159, 0x822348, 0x71183c, 0xffffff, 0x671a39, 0xffdae6}},
+    {"teal", N_("Teal"), {0x81d5e5, 0xace9f3, 0x6bc1d3, 0x00363f, 0xb9edf7, 0x264f59},
+     {0x006476, 0x005764, 0x004852, 0xffffff, 0x003e49, 0xc6eff5}},
 };
 
 const AccentOption& accent_for(std::string_view id) {
@@ -2252,12 +2259,21 @@ const AccentOption& accent_for(std::string_view id) {
 
 void ManagerApp::apply_accent(bool style_reset) {
     if (!style_reset && !accent_dirty_) return;
-    ::anvil::ui::apply_colors(accent_for(settings_.accent).colors);
+    const bool light = settings_.theme == "light" || (settings_.theme == "system" && ui::system_light_theme());
+    const auto& accent = accent_for(settings_.accent);
+    mui::apply_colors(light ? accent.light : accent.colors, light);
+    if (!screenshot_) ui::style_caption(window_, light);
     accent_dirty_ = false;
 }
 
 void ManagerApp::draw_about_tab() {
     ::anvil::ui::section(tr("Appearance"));
+    std::string theme = settings_.theme;
+    if (ImGui::RadioButton(tr("Light"), theme == "light")) theme = "light";
+    ImGui::SameLine();
+    if (ImGui::RadioButton(tr("Dark"), theme == "dark")) theme = "dark";
+    ImGui::SameLine();
+    if (ImGui::RadioButton(tr("System"), theme == "system")) theme = "system";
     const ManagerFont* family = settings_.font;
     ImGui::TextUnformatted(tr("Font"));
     ImGui::SetNextItemWidth(11.0f * ImGui::GetFontSize());
@@ -2299,8 +2315,10 @@ void ManagerApp::draw_about_tab() {
         }
         ImGui::EndCombo();
     }
-    if (!screenshot_ && (size != settings_.font_size || family != settings_.font || settings_.accent != accent->id)) {
-        accent_dirty_ = settings_.accent != accent->id;
+    if (!screenshot_ && (size != settings_.font_size || family != settings_.font ||
+                         settings_.accent != accent->id || settings_.theme != theme)) {
+        accent_dirty_ = settings_.accent != accent->id || settings_.theme != theme;
+        settings_.theme = theme;
         settings_.accent = accent->id;
         settings_.font = family;
         settings_.font_size = size;

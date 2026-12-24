@@ -271,6 +271,10 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             g_graphics->resize_height = HIWORD(lparam);
         }
         return 0;
+    case WM_SETTINGCHANGE:
+    case WM_THEMECHANGED:
+        if (g_app) g_app->refresh_theme();
+        break;
     case WM_DPICHANGED: {
         g_scale = HIWORD(wparam) / 96.0f;
         g_fonts_dirty = true;

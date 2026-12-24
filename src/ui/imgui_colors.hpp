@@ -1,4 +1,4 @@
-// Material 3 dark surfaces and lavender primary shared by both interfaces.
+// Material 3 surfaces and a shared accent for both interfaces.
 // Keep the existing token names for the shared widgets.
 #pragma once
 
@@ -11,21 +11,21 @@ constexpr ImVec4 rgb(int hex, float alpha = 1.0f) {
                   static_cast<float>(hex & 0xff) / 255.0f, alpha);
 }
 
-// Surfaces, darkest first.
-inline constexpr ImVec4 kBackground = rgb(0x0f0d13);  // behind the window: the Manager's clear colour, the code view
-inline constexpr ImVec4 kWindow = rgb(0x141218);
-inline constexpr ImVec4 kPanel = rgb(0x211f26);  // cards, panes, child windows, dialogs
-inline constexpr ImVec4 kRaised = rgb(0x2b2930);  // banners, popups, the current tab, table headers, a hovered row
-inline constexpr ImVec4 kFrame = rgb(0x36343b);  // a button's and a field's fill
-inline constexpr ImVec4 kFrameHovered = rgb(0x413e49);
-inline constexpr ImVec4 kFrameActive = rgb(0x4b4656);
-inline constexpr ImVec4 kLine = rgb(0x49454f);  // hairlines: separators, a card's edge, light table borders
-inline constexpr ImVec4 kBorder = rgb(0x706b79);  // outlines of windows, buttons and fields
-inline constexpr ImVec4 kBorderHovered = rgb(0x938f99);
-inline constexpr ImVec4 kControlOutline = rgb(0x938f99);
-inline constexpr ImVec4 kText = rgb(0xe6e0e9);
-inline constexpr ImVec4 kTextWeak = rgb(0xcac4d0);
-inline constexpr ImVec4 kTextDim = rgb(0xbbb5c2);  // TextDisabled
+// The initial palette also serves widgets drawn before the first style update.
+inline ImVec4 kBackground = rgb(0x0f0d13);
+inline ImVec4 kWindow = rgb(0x141218);
+inline ImVec4 kPanel = rgb(0x211f26);
+inline ImVec4 kRaised = rgb(0x2b2930);
+inline ImVec4 kFrame = rgb(0x36343b);
+inline ImVec4 kFrameHovered = rgb(0x413e49);
+inline ImVec4 kFrameActive = rgb(0x4b4656);
+inline ImVec4 kLine = rgb(0x49454f);
+inline ImVec4 kBorder = rgb(0x706b79);
+inline ImVec4 kBorderHovered = rgb(0x938f99);
+inline ImVec4 kControlOutline = rgb(0x938f99);
+inline ImVec4 kText = rgb(0xe6e0e9);
+inline ImVec4 kTextWeak = rgb(0xcac4d0);
+inline ImVec4 kTextDim = rgb(0xbbb5c2);
 struct Accent {
     int primary, hover, active, ink, tonal, checked;
 };
@@ -38,10 +38,10 @@ inline ImVec4 kTonal = rgb(lavender.tonal);
 inline ImVec4 kSel = rgb(lavender.primary, 0.14f);
 inline ImVec4 kTint = rgb(lavender.primary, 0.12f);
 // States: good (loads, allowed), warning (needs a look), bad (failed), info (waits for the next start).
-inline constexpr ImVec4 kGood = rgb(0x91d5ac);
-inline constexpr ImVec4 kWarn = rgb(0xffd180);
-inline constexpr ImVec4 kBad = rgb(0xffb4ab);
-inline constexpr ImVec4 kInfo = rgb(0xa8c7fa);
+inline ImVec4 kGood = rgb(0x91d5ac);
+inline ImVec4 kWarn = rgb(0xffd180);
+inline ImVec4 kBad = rgb(0xffb4ab);
+inline ImVec4 kInfo = rgb(0xa8c7fa);
 
 // The body text's size at a scale of 1 (docs/ui-forge-2.md §4): a length of N px in the
 // prototype's forge.css is N / kBodyPx of the body's font size.
@@ -52,7 +52,8 @@ inline ImVec4 with_alpha(ImVec4 color, float alpha) {
     return color;
 }
 
-inline void apply_colors(const Accent& accent);
+inline constexpr Accent lavender_light{0x64469c, 0x55388b, 0x492d7f, 0xffffff, 0x432675, 0xe7dcff};
+inline void apply_colors(const Accent& accent, bool light = false);
 
 // Sets the whole style, colours and sizes, at a scale of 1.
 inline void use_anvil_style() {
@@ -85,7 +86,26 @@ inline void use_anvil_style() {
 }
 
 // Apply between frames without resetting DPI-scaled metrics or rebuilding fonts.
-inline void apply_colors(const Accent& accent) {
+inline void apply_colors(const Accent& accent, bool light) {
+    kBackground = rgb(light ? 0xf2eff7 : 0x0f0d13);
+    kWindow = rgb(light ? 0xfaf8ff : 0x141218);
+    kPanel = rgb(light ? 0xffffff : 0x211f26);
+    kRaised = rgb(light ? 0xf0edf6 : 0x2b2930);
+    kFrame = rgb(light ? 0xeae7f0 : 0x36343b);
+    kFrameHovered = rgb(light ? 0xe2deec : 0x413e49);
+    kFrameActive = rgb(light ? 0xd9d4e5 : 0x4b4656);
+    kLine = rgb(light ? 0xddd8e5 : 0x49454f);
+    kBorder = rgb(light ? 0xb8b1c4 : 0x706b79);
+    kBorderHovered = rgb(light ? 0x797385 : 0x938f99);
+    kControlOutline = rgb(light ? 0x706a7b : 0x938f99);
+    kText = rgb(light ? 0x1c1b20 : 0xe6e0e9);
+    kTextWeak = rgb(light ? 0x474451 : 0xcac4d0);
+    kTextDim = rgb(light ? 0x575263 : 0xbbb5c2);
+    kGood = rgb(light ? 0x14633e : 0x91d5ac);
+    kWarn = rgb(light ? 0x754800 : 0xffd180);
+    kBad = rgb(light ? 0x9f201c : 0xffb4ab);
+    kInfo = rgb(light ? 0x174b85 : 0xa8c7fa);
+
     kEmber = rgb(accent.primary);
     kEmberHovered = rgb(accent.hover);
     kEmberActive = rgb(accent.active);
@@ -96,9 +116,9 @@ inline void apply_colors(const Accent& accent) {
     ImVec4* c = ImGui::GetStyle().Colors;
     c[ImGuiCol_Text] = kText;
     c[ImGuiCol_TextDisabled] = kTextDim;
-    c[ImGuiCol_WindowBg] = with_alpha(kWindow, 0.97f);
+    c[ImGuiCol_WindowBg] = kWindow;
     c[ImGuiCol_ChildBg] = kPanel;
-    c[ImGuiCol_PopupBg] = with_alpha(kPanel, 0.98f);
+    c[ImGuiCol_PopupBg] = kPanel;
     c[ImGuiCol_Border] = kBorder;
     c[ImGuiCol_BorderShadow] = ImVec4(0, 0, 0, 0);
     c[ImGuiCol_FrameBg] = kFrame;
@@ -149,7 +169,7 @@ inline void apply_colors(const Accent& accent) {
     c[ImGuiCol_TableBorderStrong] = kBorder;
     c[ImGuiCol_TableBorderLight] = kLine;
     c[ImGuiCol_TableRowBg] = ImVec4(0, 0, 0, 0);
-    c[ImGuiCol_TableRowBgAlt] = ImVec4(1, 1, 1, 0.03f);
+    c[ImGuiCol_TableRowBgAlt] = with_alpha(kText, 0.035f);
     c[ImGuiCol_TextLink] = kEmber;
     c[ImGuiCol_TextSelectedBg] = with_alpha(kEmber, 0.35f);
     c[ImGuiCol_TreeLines] = kBorder;
@@ -158,8 +178,8 @@ inline void apply_colors(const Accent& accent) {
     c[ImGuiCol_UnsavedMarker] = kText;
     c[ImGuiCol_NavCursor] = kEmber;
     c[ImGuiCol_NavWindowingHighlight] = with_alpha(kEmber, 0.70f);
-    c[ImGuiCol_NavWindowingDimBg] = with_alpha(kBackground, 0.60f);
-    c[ImGuiCol_ModalWindowDimBg] = with_alpha(kBackground, 0.66f);
+    c[ImGuiCol_NavWindowingDimBg] = rgb(0x100e18, 0.48f);
+    c[ImGuiCol_ModalWindowDimBg] = rgb(0x100e18, light ? 0.36f : 0.66f);
 }
 
 // The semibold font, Segoe UI Semibold with the CJK fonts merged into it, loaded

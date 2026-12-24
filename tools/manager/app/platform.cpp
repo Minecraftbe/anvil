@@ -118,6 +118,8 @@ ManagerSettings load_manager_settings() {
         const int size = table["font_size"].value_or(ManagerSettings::default_font_size);
         const auto family = table["font_family"].value_or(std::string());
         settings.accent = table["accent"].value_or(settings.accent);
+        const auto theme = table["theme"].value_or(std::string());
+        if (theme == "light" || theme == "system") settings.theme = theme;
         for (const auto& font : manager_fonts) {
             if (family == font.name) settings.font = &font;
         }
@@ -146,6 +148,7 @@ bool save_manager_settings(const ManagerSettings& settings, std::string& error) 
     table.insert("font_size", settings.font_size);
     table.insert("font_family", std::string(settings.font->name));
     table.insert("accent", settings.accent);
+    table.insert("theme", settings.theme);
     if (!settings.updates.empty()) table.insert("updates", settings.updates);
     table.insert("check_releases", settings.check_releases);
     table.insert("asked_releases", settings.asked_releases);

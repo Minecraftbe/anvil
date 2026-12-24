@@ -103,6 +103,7 @@ public:
     int font_size() const { return settings_.font_size; }
     const ManagerFont* font_family() const { return settings_.font; }
     void apply_accent(bool style_reset);
+    void refresh_theme() { accent_dirty_ = true; }
     // A file dropped on the window: a plugin zip.
     void dropped(const std::filesystem::path& file);
     bool should_close() const { return close_; }

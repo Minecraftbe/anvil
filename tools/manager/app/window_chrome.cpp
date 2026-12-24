@@ -15,12 +15,7 @@ namespace {
 // DWMWINDOWATTRIBUTE values, named here so the build does not need a newer SDK.
 constexpr DWORD kDarkMode = 20, kCorners = 33, kBorderColor = 34, kCaptionColor = 35, kTextColor = 36;
 
-// Shared UI colours as COLORREF (src/ui/imgui_colors.hpp).
-constexpr COLORREF kBg0 = RGB(0x0f, 0x0d, 0x13);
-constexpr COLORREF kText = RGB(0xe6, 0xe0, 0xe9);
-constexpr COLORREF kTextDim = RGB(0xbb, 0xb5, 0xc2);
-constexpr COLORREF kBorder = RGB(0x70, 0x6b, 0x79);
-constexpr COLORREF kLine = RGB(0x49, 0x45, 0x4f);
+bool light_caption = false;
 
 // The taskbar's interface, made on first use and kept for the process.
 ITaskbarList3* taskbar() {
@@ -38,18 +33,28 @@ ITaskbarList3* taskbar() {
 
 }  // namespace
 
-void style_caption(HWND window) {
-    const BOOL dark = TRUE;
+bool system_light_theme() {
+    DWORD value = 0, bytes = sizeof(value);
+    return RegGetValueW(HKEY_CURRENT_USER, LR"(Software\Microsoft\Windows\CurrentVersion\Themes\Personalize)",
+                        L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &bytes) == ERROR_SUCCESS && value != 0;
+}
+
+void style_caption(HWND window, bool light) {
+    light_caption = light;
+    const BOOL dark = light ? FALSE : TRUE;
     DwmSetWindowAttribute(window, kDarkMode, &dark, sizeof(dark));
     const int round = 2;  // DWMWCP_ROUND
     DwmSetWindowAttribute(window, kCorners, &round, sizeof(round));
-    DwmSetWindowAttribute(window, kCaptionColor, &kBg0, sizeof(kBg0));
-    caption_activity(window, true);
+    const COLORREF surface = light ? RGB(242, 239, 247) : RGB(15, 13, 19);
+    DwmSetWindowAttribute(window, kCaptionColor, &surface, sizeof(surface));
+    caption_activity(window, GetActiveWindow() == window);
 }
 
 void caption_activity(HWND window, bool active) {
-    const COLORREF border = active ? kBorder : kLine;
-    const COLORREF text = active ? kText : kTextDim;
+    const COLORREF border = light_caption ? (active ? RGB(184, 177, 196) : RGB(221, 216, 229))
+                                          : (active ? RGB(112, 107, 121) : RGB(73, 69, 79));
+    const COLORREF text = light_caption ? (active ? RGB(28, 27, 32) : RGB(87, 82, 99))
+                                        : (active ? RGB(230, 224, 233) : RGB(187, 181, 194));
     DwmSetWindowAttribute(window, kBorderColor, &border, sizeof(border));
     DwmSetWindowAttribute(window, kTextColor, &text, sizeof(text));
 }

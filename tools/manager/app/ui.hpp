@@ -13,10 +13,10 @@
 namespace anvil::manager::ui {
 
 // The state colours of the shared style (src/ui/imgui_colors.hpp).
-inline constexpr ImVec4 kGood = ::anvil::ui::kGood;
-inline constexpr ImVec4 kWarn = ::anvil::ui::kWarn;
-inline constexpr ImVec4 kBad = ::anvil::ui::kBad;
-inline constexpr ImVec4 kInfo = ::anvil::ui::kInfo;
+using ::anvil::ui::kGood;
+using ::anvil::ui::kWarn;
+using ::anvil::ui::kBad;
+using ::anvil::ui::kInfo;
 using ::anvil::ui::primary_button;
 using ::anvil::ui::strong;
 using ::anvil::ui::chip;
