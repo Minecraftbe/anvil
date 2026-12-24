@@ -70,6 +70,11 @@ void draw_nav_icon(ImDrawList* draw, ImVec2 at, float size, NavIcon icon, ImU32 
             draw->AddLine(p(7, 18), p(19, 18), color, t);
             draw->AddLine(p(7, 23), p(22, 23), color, t);
             break;
+        case NavIcon::Appearance:
+            draw->AddCircle(p(16, 16), 11 * p.unit, color, 0, t);
+            draw->PathArcTo(p(16, 16), 8 * p.unit, 1.57079633f, 4.71238898f);
+            draw->PathFillConvex(color);
+            break;
         case NavIcon::About:
             draw->AddCircle(p(16, 16), 11 * p.unit, color, 0, t);
             draw->AddLine(p(16, 15), p(16, 22), color, t);
@@ -84,8 +89,7 @@ void draw_play_glyph(ImDrawList* draw, ImVec2 center, float size, ImU32 color) {
                             ImVec2(center.x - h * 0.75f, center.y + h), color);
 }
 
-// A nav entry is 36 px high (Forge 2 `.nav`).
-float nav_item_height() { return std::round(::anvil::ui::px(36)); }
+float nav_item_height() { return std::round(::anvil::ui::px(42)); }
 
 bool nav_item(const NavEntry& entry, bool selected, bool rail) {
     const float px = ImGui::GetFontSize() / kBodyPx;  // the Manager's scale: its text is 19 px at 100 %
@@ -112,7 +116,7 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
     const ImVec4 count_color = entry.warn ? (entry.bad ? kBad : kWarn) : kInfo;
     const Glyph warn_glyph = entry.bad ? Glyph::Harmful : Glyph::Attention;
     if (rail) {
-        const float size = std::round(18 * px);
+        const float size = std::round(24 * px);
         draw_nav_icon(draw, ImVec2(at.x + std::round((w - size) * 0.5f), at.y + std::round((h - size) * 0.5f)), size, entry.icon,
                       icon_color);
         if (entry.count > 0) {
@@ -129,8 +133,8 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
             ImGui::SetTooltip("%s", entry.tip.empty() ? label : entry.tip.c_str());
         }
     } else {
-        const float pad = std::round(12 * px);
-        const float size = std::round(16 * px);
+        const float pad = std::round(18 * px);
+        const float size = std::round(22 * px);
         draw_nav_icon(draw, ImVec2(at.x + pad, at.y + std::round((h - size) * 0.5f)), size, entry.icon, icon_color);
         float right = at.x + w - pad;
         if (entry.count > 0) {
@@ -151,9 +155,11 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
         }
         const float x = at.x + pad + size + std::round(10 * px);
         const ImVec4 clip(x, at.y, right, at.y + h);
-        draw->AddText(nullptr, 0.0f, ImVec2(x, at.y + (h - ImGui::GetTextLineHeight()) * 0.5f),
+        draw->AddText(selected ? g_title_font : nullptr, ImGui::GetFontSize(), ImVec2(x, at.y + std::round((h - ImGui::GetTextLineHeight()) * 0.5f)),
                       ImGui::GetColorU32(selected ? kTonal : kText), label, nullptr, 0.0f, &clip);
-        if (hovered && !entry.tip.empty()) ImGui::SetTooltip("%s", entry.tip.c_str());
+        if (hovered && (!entry.tip.empty() || ImGui::CalcTextSize(label).x > right - x)) {
+            ImGui::SetTooltip("%s", entry.tip.empty() ? label : entry.tip.c_str());
+        }
     }
     ImGui::PopID();
     return clicked;

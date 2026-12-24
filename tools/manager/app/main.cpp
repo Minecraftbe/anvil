@@ -424,7 +424,7 @@ struct ShotOptions {
 };
 
 // The tabs in their order, by the English names their ids use.
-constexpr const char* kShotTabs[] = {"Overview", "Catalog", "Plugins", "Benchmark", "Crashes", "Log", "About"};
+constexpr const char* kShotTabs[] = {"Overview", "Catalog", "Plugins", "Benchmark", "Crashes", "Log", "Appearance", "About"};
 
 std::string lower(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });

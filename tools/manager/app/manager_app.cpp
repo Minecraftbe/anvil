@@ -844,15 +844,11 @@ void ManagerApp::draw() {
         ImGui::PushStyleColor(ImGuiCol_ChildBg, kBackground);
         ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, std::round(10 * font / kBodyPx)));
-        ImGui::BeginChild("sidebar", ImVec2(std::round(font * (rail ? 3.3f : 12.0f)), 0), ImGuiChildFlags_AlwaysUseWindowPadding,
-                          ImGuiWindowFlags_NoScrollbar);
+        ImGui::BeginChild("sidebar", ImVec2(std::round(font * (rail ? 3.6f : 12.5f)), 0), ImGuiChildFlags_AlwaysUseWindowPadding);
         ImGui::PopStyleVar(2);
         ImGui::PopStyleColor();
         draw_sidebar(rail);
         ImGui::EndChild();
-        // Its edge: one line of the separators' colour.
-        const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
-        ImGui::GetWindowDrawList()->AddLine(ImVec2(max.x - 0.5f, min.y), ImVec2(max.x - 0.5f, max.y), ImGui::GetColorU32(kLine));
         ImGui::SameLine(0, 0);
     }
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));
@@ -867,6 +863,8 @@ void ManagerApp::draw() {
     } else if (!shell) {
         ::anvil::ui::title("Anvil Manager " ANVIL_VERSION);
         draw_first_run();
+        ImGui::Spacing();
+        if (ImGui::CollapsingHeader(tr("Appearance"))) draw_appearance();
     } else {
         draw_page();
     }
@@ -988,6 +986,7 @@ void ManagerApp::draw_sidebar(bool rail) {
     entry({N_("Benchmark"), NavIcon::Benchmark});
     entry({N_("Log"), NavIcon::Log});
     gap();
+    entry({N_("Appearance"), NavIcon::Appearance});
     entry({N_("About"), NavIcon::About});
     ImGui::PopStyleVar();
 
@@ -1032,6 +1031,8 @@ void ManagerApp::draw_page() {
         draw_crashes_tab();
     } else if (page_ == "Log") {
         draw_log_tab();
+    } else if (page_ == "Appearance") {
+        draw_appearance();
     } else if (page_ == "About") {
         draw_about_tab();
     } else {
@@ -2229,125 +2230,7 @@ std::string ManagerApp::make_problem_report() const {
     return problem_report(input);
 }
 
-namespace {
-struct AccentOption {
-    const char* id;
-    const char* label;
-    mui::Accent colors, light;
-};
-constexpr AccentOption accents[] = {
-    {"lavender", N_("Lavender"), mui::lavender, mui::lavender_light},
-    {"blue", N_("Sky blue"), {0xabc7ff, 0xd0e1ff, 0x8fb2ef, 0x002f65, 0xd7e3ff, 0x374d71},
-     {0x235ba4, 0x184e93, 0x0b417e, 0xffffff, 0x10386c, 0xd8e5ff}},
-    {"mint", N_("Mint"), {0x83dbc4, 0xa2ebd8, 0x6ac4ad, 0x00382e, 0xb2f5e2, 0x285449},
-     {0x006957, 0x005b4c, 0x004c3f, 0xffffff, 0x004436, 0xc4f0e3}},
-    {"peach", N_("Peach"), {0xffb68c, 0xffd2b8, 0xf19c69, 0x512300, 0xffdbc8, 0x66412c},
-     {0x944719, 0x813b11, 0x6d310c, 0xffffff, 0x652906, 0xffdec9}},
-    {"rose", N_("Rose"), {0xffb1c9, 0xffd3e1, 0xef96b5, 0x571434, 0xffdae6, 0x653448},
-     {0x963159, 0x822348, 0x71183c, 0xffffff, 0x671a39, 0xffdae6}},
-    {"teal", N_("Teal"), {0x81d5e5, 0xace9f3, 0x6bc1d3, 0x00363f, 0xb9edf7, 0x264f59},
-     {0x006476, 0x005764, 0x004852, 0xffffff, 0x003e49, 0xc6eff5}},
-};
-
-const AccentOption& accent_for(std::string_view id) {
-    for (const auto& option : accents) {
-        if (id == option.id) return option;
-    }
-    return accents[0];
-}
-}  // namespace
-
-void ManagerApp::apply_accent(bool style_reset) {
-    if (!style_reset && !accent_dirty_) return;
-    const bool light = settings_.theme == "light" || (settings_.theme == "system" && ui::system_light_theme());
-    const auto& accent = accent_for(settings_.accent);
-    mui::apply_colors(light ? accent.light : accent.colors, light);
-    if (!screenshot_) ui::style_caption(window_, light);
-    accent_dirty_ = false;
-}
-
 void ManagerApp::draw_about_tab() {
-    ::anvil::ui::section(tr("Appearance"));
-    std::string theme = settings_.theme;
-    if (ImGui::RadioButton(tr("Light"), theme == "light")) theme = "light";
-    ImGui::SameLine();
-    if (ImGui::RadioButton(tr("Dark"), theme == "dark")) theme = "dark";
-    ImGui::SameLine();
-    if (ImGui::RadioButton(tr("System"), theme == "system")) theme = "system";
-    const ManagerFont* family = settings_.font;
-    ImGui::TextUnformatted(tr("Font"));
-    const float font_width = std::min(ImGui::GetContentRegionAvail().x, 21.0f * ImGui::GetFontSize());
-    ImGui::SetNextItemWidth(font_width);
-    if (ImGui::BeginCombo("##font-family", family->name.c_str(), ImGuiComboFlags_HeightLarge)) {
-        static ImGuiTextFilter search;
-        if (ImGui::IsWindowAppearing()) {
-            search.Clear();
-            ImGui::SetKeyboardFocusHere();
-        }
-        ImGui::SetNextItemWidth(-1.0f);
-        const bool filtered = search.DrawWithHint("##filter", tr("Search fonts"));
-        const float height = std::min(9.0f * ImGui::GetTextLineHeightWithSpacing(), ImGui::GetMainViewport()->WorkSize.y * 0.4f);
-        ImGui::BeginChild("families", ImVec2(0, height));
-        if (filtered || ImGui::IsWindowAppearing()) ImGui::SetScrollY(0);
-        bool found = false;
-        const auto row = [&](const ManagerFont& font) {
-            if (!search.PassFilter(font.name.c_str())) return;
-            found = true;
-            if (ImGui::Selectable(font.name.c_str(), family == &font)) {
-                family = &font;
-                ImGui::CloseCurrentPopup();
-            }
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", font.name.c_str());
-        };
-        row(default_ui_font);
-        for (const auto& font : installed_fonts()) row(font);
-        if (!found) weak(tr("No matching fonts"));
-        ImGui::EndChild();
-        ImGui::EndCombo();
-    }
-    ImGui::TextUnformatted(tr("Font size"));
-    int size = settings_.font_size;
-    ImGui::SetNextItemWidth(6.0f * ImGui::GetFontSize());
-    const std::string preview = std::to_string(size) + " px";
-    if (ImGui::BeginCombo("##font-size", preview.c_str())) {
-        for (int n = ManagerSettings::min_font_size; n <= ManagerSettings::max_font_size; ++n) {
-            const std::string label = std::to_string(n) + " px";
-            if (ImGui::Selectable(label.c_str(), n == size)) size = n;
-            if (n == size) ImGui::SetItemDefaultFocus();
-        }
-        ImGui::EndCombo();
-    }
-    ImGui::SameLine();
-    ImGui::BeginDisabled(size == ManagerSettings::default_font_size);
-    if (ImGui::Button(tr("Reset"))) size = ManagerSettings::default_font_size;
-    ImGui::EndDisabled();
-    ImGui::TextUnformatted(tr("Accent color"));
-    const AccentOption* accent = &accent_for(settings_.accent);
-    ImGui::SetNextItemWidth(11.0f * ImGui::GetFontSize());
-    if (ImGui::BeginCombo("##accent", tr(accent->label))) {
-        for (const auto& option : accents) {
-            const ImVec2 at = ImGui::GetCursorScreenPos();
-            const float radius = ImGui::GetFontSize() * 0.32f;
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + radius * 3.5f);
-            if (ImGui::Selectable(tr(option.label), accent == &option)) accent = &option;
-            ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(at.x + radius, at.y + ImGui::GetFontSize() * 0.5f),
-                radius, ImGui::GetColorU32(::anvil::ui::rgb(option.colors.primary)));
-            if (accent == &option) ImGui::SetItemDefaultFocus();
-        }
-        ImGui::EndCombo();
-    }
-    if (!screenshot_ && (size != settings_.font_size || family != settings_.font ||
-                         settings_.accent != accent->id || settings_.theme != theme)) {
-        accent_dirty_ = settings_.accent != accent->id || settings_.theme != theme;
-        settings_.theme = theme;
-        settings_.accent = accent->id;
-        settings_.font = family;
-        settings_.font_size = size;
-        std::string error;
-        save_manager_settings(settings_, error);
-    }
-    ImGui::Spacing();
-    ::anvil::ui::section(tr("About"));
     wrapped(trf("Anvil Manager {0} installs Anvil {1}, the native plugin loader for Europa Universalis IV 1.37.5, and "
                 "manages its plugins.",
                 {ANVIL_VERSION, package_->version}));

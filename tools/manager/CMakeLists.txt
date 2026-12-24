@@ -79,6 +79,7 @@ configure_file(app/manager.rc.in ${CMAKE_CURRENT_BINARY_DIR}/manager.rc @ONLY)
 set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/manager.rc PROPERTIES
     OBJECT_DEPENDS "${ANVIL_MANAGER_PACKAGE};${ANVIL_MANAGER_CATALOG}")
 add_executable(anvil_manager WIN32
+    app/appearance.cpp
     app/benchmark_tab.cpp
     app/elevation.cpp
     app/font_families.cpp

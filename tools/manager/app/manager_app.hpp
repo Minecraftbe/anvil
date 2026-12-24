@@ -191,6 +191,7 @@ private:
     void draw_crashes_tab();
     void draw_log_tab();
     void draw_about_tab();
+    void draw_appearance();
     void draw_first_run();
     void draw_modals();
     void draw_plan_modal();
@@ -394,6 +395,7 @@ private:
     std::filesystem::path exe_;
     ManagerSettings settings_;
     bool accent_dirty_ = true;
+    bool light_theme_ = false;
     BenchmarkTab benchmark_;
     bool benchmark_busy_ = false;  // in the last frame: the game folder is read again once a series ends
     std::vector<std::filesystem::path> steam_games_;
