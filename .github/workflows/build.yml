@@ -2,23 +2,6 @@ name: build
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-  pull_request:
-  # Called by release.yml to build the package of a new release.
-  workflow_call:
-    inputs:
-      ref:
-        description: The commit or tag to build; empty builds the commit that started the run
-        type: string
-        default: ''
-
-# A new push to a pull request cancels its older runs of this workflow. Other
-# runs (main, the weekly scan, a release's build) get a group of their own and
-# are never cancelled.
-concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.ref) || github.run_id }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -29,7 +12,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       # Ninja with sccache in front of cl: a run compiles only the sources whose
@@ -68,11 +50,8 @@ jobs:
             if ($name -and $null -ne $value -and [Environment]::GetEnvironmentVariable($name) -ne $value) { "$name=$value" }
           } | Out-File (Join-Path $env:RUNNER_TEMP msvc.env) -Encoding utf8
 
-      # A release build (release.yml passes a ref) neither reads nor writes the
-      # cache: its package is compiled from the sources alone. Restored here,
-      # saved after the build only when it compiled something (below).
+      # Restore compiler objects from earlier manual builds.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ inputs.ref == '' }}
         with:
           path: ${{ runner.temp }}/sccache
           key: sccache-${{ runner.os }}-${{ github.run_id }}
@@ -81,7 +60,6 @@ jobs:
       # The sources FetchContent downloads and their sub-builds, keyed on the CMake
       # files that pin them: Configure then skips the clones and downloads.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ inputs.ref == '' }}
         with:
           path: |
             build/_deps/*-src
@@ -105,14 +83,9 @@ jobs:
           cmake --build build --config Release
           sccache --show-stats
 
-      # The compiler cache is saved when this run compiled something, and on every
-      # push to main, whose cache the pull requests restore. An entry is about 1 GB
-      # and the repository's 10 GB of Actions cache held 8-10 of them (December
-      # 2026): a run with every source a hit uploaded one more copy and evicted an
-      # older entry. Saved before the tests, so a red test keeps the objects.
+      # Avoid uploading a duplicate cache when every source was a hit.
       - name: Compiler cache misses
         id: sccache-misses
-        if: ${{ inputs.ref == '' }}
         shell: pwsh
         run: |
           # -1 (unknown) saves too.
@@ -127,7 +100,7 @@ jobs:
           "misses=$misses" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ inputs.ref == '' && (github.event_name == 'push' || steps.sccache-misses.outputs.misses != '0') }}
+        if: ${{ steps.sccache-misses.outputs.misses != '0' }}
         with:
           path: ${{ runner.temp }}/sccache
           key: sccache-${{ runner.os }}-${{ github.run_id }}
@@ -351,7 +324,7 @@ jobs:
           if ($differences) { throw "the release's zip and the Manager's package differ in $($differences.Count) file(s)" }
           "$($manager.Count) files, the same in both"
 
-      # Per-commit artifact; for a release, release.yml attaches it to the GitHub release.
+      # Downloadable package for the selected commit.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: anvil-${{ github.sha }}

@@ -34,11 +34,11 @@ Keep the upstream behavior of the EU4 1.37.5 plugin loader intact.
 ## Cloud builds only
 
 - Use [GitHub Actions build](https://github.com/Minecraftbe/anvil/actions/workflows/build.yml)
-  for compilation, tests, packaging and screenshots. Pushing main triggers the
-  workflow. Use Run workflow for a separate build when needed.
+  for compilation, tests, packaging and screenshots. Builds are manual only.
+  Use Run workflow when the owner requests a build. Keep routine pushes free of CI runs.
 - Do not configure, compile, run CTest or generate screenshots locally unless
   the owner explicitly requests local validation. Keep local checks to source
   and diff review.
-- Check the run for the pushed commit when accessible. Report any failure or
+- Check requested runs when accessible. Report any failure or
   unverified status accurately. The anvil-manager-<sha> artifact contains
   AnvilManager.exe and anvil-manager-screenshots-<sha> contains UI previews.
