@@ -16,7 +16,7 @@ namespace anvil::manager::ui {
 // Overview groups use filled surfaces. The title belongs to the group it names.
 inline void begin_overview_card(const char* id, const char* title = nullptr, float width = 0.0f) {
     namespace mui = ::anvil::ui;
-    const float pad = std::round(mui::px(width > 0 ? 16 : 20));
+    const float pad = std::round(mui::px(width > 0.0f ? 16.0f : 20.0f));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, mui::kRaised);
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, mui::px(20));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, pad));
