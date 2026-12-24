@@ -22,24 +22,29 @@ Keep the upstream behavior of the EU4 1.37.5 plugin loader intact.
 
 ## Commits and delivery
 
-- Work directly on main in Minecraftbe/anvil. Make small, focused Conventional
-  Commits as each change is complete. Preserve individual commits when integrating
-  branches. Review the diff and run git diff --check before pushing.
-- Verify that origin points to https://github.com/Minecraftbe/anvil.git and push
-  with `git push origin main`. If HTTPS authentication fails, report it and keep
-  using origin. Do not switch to SSH or change credentials without the owner's request.
+- Work on `Material-Design` in Minecraftbe/anvil. Check the branch before editing.
+  Keep `main` identical to upstream via Sync fork. All fork changes, including
+  these instructions, belong on `Material-Design`.
+- Make small Conventional Commits. Describe the purpose, affected components
+  and verification in each commit. Preserve individual commits. Review the
+  diff and run `git diff --check` before pushing.
+- Verify that origin points to https://github.com/Minecraftbe/anvil.git and
+  push with `git push origin Material-Design`. If HTTPS authentication fails,
+  report it and keep using origin. Do not switch to SSH or change credentials
+  without the owner's request.
+- Follow [the branch guide](docs/material-design.md) after an upstream sync.
+  Merge into the published branch. Rebase only unpublished work.
   Never force-push, overwrite unrelated changes or bypass branch protection.
 - Do not open pull requests or push changes to upstream. Do not create tags,
   publish releases, mirror downloads or deploy websites.
 
 ## Cloud builds only
 
-- Use [GitHub Actions build](https://github.com/Minecraftbe/anvil/actions/workflows/build.yml)
-  for compilation, tests, packaging and screenshots. Builds are manual only.
-  Use Run workflow when the owner requests a build. Keep routine pushes free of CI runs.
+- GitHub Actions is disabled across the fork. Keep it disabled. The default
+  branch contains upstream publishing and scheduled jobs. The manual workflow
+  on `Material-Design` is dormant. If a build is requested, explain this
+  constraint and agree on a safe cloud build arrangement with the owner first.
 - Do not configure, compile, run CTest or generate screenshots locally unless
   the owner explicitly requests local validation. Keep local checks to source
-  and diff review.
-- Check requested runs when accessible. Report any failure or
-  unverified status accurately. The anvil-manager-<sha> artifact contains
-  AnvilManager.exe and anvil-manager-screenshots-<sha> contains UI previews.
+  and diff review. Check requested runs when accessible and report any failure
+  or unverified status accurately.

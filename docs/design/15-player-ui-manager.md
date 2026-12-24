@@ -4,7 +4,8 @@ Part of the [Anvil design](../design.md), whose index lists every file and secti
 
 In this fork, **Appearance** is a sidebar page and a fold on the first screen.
 The Manager saves its theme (Dark by default, Light or System), accent, installed
-font family and body size (16–24 px, default 19 before Windows scaling) in the
+font family, weight (400 by default, 600 or 700) and body size (16–24 px,
+default 19 before Windows scaling) in the
 user's `manager.toml`. System follows the Windows app color preference.
 DirectWrite resolves local text faces by family name. Font changes rebuild the
 atlas between frames and keep the CJK fallback. Body sizes round to device pixels.
