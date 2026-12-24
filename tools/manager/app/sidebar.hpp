@@ -13,7 +13,7 @@ namespace anvil::manager::ui {
 enum class NavIcon { Overview, Plugins, Catalog, Benchmark, Crashes, Log, Appearance, About };
 
 // Draws `icon` in a square of side `size` with its top-left corner at `at`.
-void draw_nav_icon(ImDrawList* draw, ImVec2 at, float size, NavIcon icon, ImU32 color);
+void draw_nav_icon(ImDrawList* draw, ImVec2 at, float size, NavIcon icon, ImU32 color, bool selected);
 
 // The play triangle of the rail's Play button, centred on `center`.
 void draw_play_glyph(ImDrawList* draw, ImVec2 center, float size, ImU32 color);

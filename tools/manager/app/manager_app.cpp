@@ -923,8 +923,19 @@ void ManagerApp::draw_sidebar(bool rail) {
     const float play_text = ImGui::CalcTextSize(play_word).x;
     const bool show_icon = !running_ && play_text + 3.5f * ImGui::GetFontSize() < play_width;
     const std::string play = rail || show_icon ? "###play" : std::string(play_word) + "###play";
-    const ImVec2 play_size(play_width, std::round(52 * px));
-    if (yields ? ImGui::Button(play.c_str(), play_size) : primary_button(play.c_str(), play_size, std::round(16 * px))) {
+    const ImVec2 play_size(play_width, std::round(56 * px));
+    const float radius = std::round(16 * px);
+    if (!yields && !running_ && !no_game && !benchmark_.busy() && steam_elsewhere_.empty()) {
+        const auto at = ImGui::GetCursorScreenPos();
+        auto* draw = ImGui::GetWindowDrawList();
+        for (int i = 1; i <= 4; ++i) {
+            const float spread = static_cast<float>(i) * px;
+            draw->AddRectFilled({at.x - spread, at.y + 2 * px - spread},
+                                {at.x + play_width + spread, at.y + play_size.y + 2 * px + spread},
+                                ImGui::GetColorU32(mui::with_alpha(mui::kTonal, 0.035f)), radius + spread);
+        }
+    }
+    if (yields ? ImGui::Button(play.c_str(), play_size) : primary_button(play.c_str(), play_size, radius)) {
         const bool started = launch_game(gog_start);
         launcher_opened_ = started && gog_;
         if (!started && gog_) {
@@ -940,7 +951,7 @@ void ManagerApp::draw_sidebar(bool rail) {
         const float x = (min.x + max.x - (rail ? 0.0f : play_text + line * 1.2f)) * 0.5f;
         const auto ink = ImGui::GetColorU32(yields ? kText : kOnEmber);
         auto* draw = ImGui::GetWindowDrawList();
-        draw_play_glyph(draw, {x + (rail ? 0.0f : line * 0.31f), y}, line * 0.62f, ink);
+        draw_play_glyph(draw, {x + (rail ? 0.0f : line * 0.36f), y}, line * 0.76f, ink);
         if (!rail) draw->AddText({std::round(x + line * 1.2f), std::round(y - line * 0.5f)}, ink, play_word);
     }
     ImGui::EndDisabled();

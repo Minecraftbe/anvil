@@ -23,10 +23,63 @@ struct Grid {
 
 }  // namespace
 
-void draw_nav_icon(ImDrawList* draw, ImVec2 at, float size, NavIcon icon, ImU32 color) {
+void draw_nav_icon(ImDrawList* draw, ImVec2 at, float size, NavIcon icon, ImU32 color, bool selected) {
     const Grid p{at, size / 32.0f};
     const float t = std::max(1.25f, size * 0.085f);
     const float dot = std::max(1.0f, size * 0.06f);
+    const ImU32 cutout = ImGui::GetColorU32(kSecondaryContainer);
+    if (selected) {
+        // Filled variants keep the current destination distinct on the collapsed rail.
+        switch (icon) {
+            case NavIcon::Overview: {
+                const ImVec2 house[] = {p(3, 15), p(16, 4), p(29, 15), p(26, 15), p(26, 28),
+                                        p(19, 28), p(19, 19), p(13, 19), p(13, 28), p(6, 28), p(6, 15)};
+                draw->AddConcavePolyFilled(house, 11, color);
+                return;
+            }
+            case NavIcon::Plugins:
+                for (const ImVec2 cell : {ImVec2(4, 4), ImVec2(18, 4), ImVec2(4, 18), ImVec2(18, 18)}) {
+                    draw->AddRectFilled(p(cell.x, cell.y), p(cell.x + 10, cell.y + 10), color, 2 * p.unit);
+                }
+                return;
+            case NavIcon::Catalog: {
+                const ImVec2 box[] = {p(4, 10), p(16, 3), p(28, 10), p(28, 23), p(16, 30), p(4, 23)};
+                draw->AddConvexPolyFilled(box, 6, color);
+                draw->AddLine(p(4, 10), p(16, 17), cutout, t);
+                draw->AddLine(p(16, 17), p(28, 10), cutout, t);
+                draw->AddLine(p(16, 17), p(16, 30), cutout, t);
+                return;
+            }
+            case NavIcon::Crashes:
+                draw->AddTriangleFilled(p(16, 3), p(30, 28), p(2, 28), color);
+                draw->AddLine(p(16, 12), p(16, 20), cutout, t);
+                draw->AddCircleFilled(p(16, 23), dot, cutout);
+                return;
+            case NavIcon::Benchmark:
+                draw->PathArcTo(p(16, 20), 13 * p.unit, 3.14159265f, 6.2831853f);
+                draw->PathFillConvex(color);
+                draw->AddRectFilled(p(3, 19), p(29, 24), color, 2 * p.unit);
+                draw->AddLine(p(16, 20), p(23, 12), cutout, t);
+                draw->AddCircleFilled(p(16, 20), 1.3f * dot, cutout);
+                return;
+            case NavIcon::Log:
+                draw->AddRectFilled(p(5, 4), p(27, 28), color, 3 * p.unit);
+                draw->AddLine(p(9, 10), p(23, 10), cutout, t);
+                draw->AddLine(p(9, 16), p(23, 16), cutout, t);
+                draw->AddLine(p(9, 22), p(18, 22), cutout, t);
+                return;
+            case NavIcon::Appearance:
+                draw->AddCircleFilled(p(16, 16), 13 * p.unit, color);
+                draw->PathArcTo(p(16, 16), 9 * p.unit, -1.57079633f, 1.57079633f);
+                draw->PathFillConvex(cutout);
+                return;
+            case NavIcon::About:
+                draw->AddCircleFilled(p(16, 16), 13 * p.unit, color);
+                draw->AddLine(p(16, 14), p(16, 23), cutout, t);
+                draw->AddCircleFilled(p(16, 10), dot, cutout);
+                return;
+        }
+    }
     switch (icon) {
         case NavIcon::Overview: {
             // A house (Forge 2's `home`): the roof, then the walls with a door.
@@ -120,9 +173,9 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
     const ImVec4 count_color = entry.warn ? (entry.bad ? kBad : kWarn) : kInfo;
     const Glyph warn_glyph = entry.bad ? Glyph::Harmful : Glyph::Attention;
     if (rail) {
-        const float size = std::round(24 * px);
+        const float size = std::round(26 * px);
         draw_nav_icon(draw, ImVec2(at.x + std::round((w - size) * 0.5f), at.y + std::round((h - size) * 0.5f)), size, entry.icon,
-                      icon_color);
+                      icon_color, selected);
         if (entry.count > 0) {
             // The count's glyph in the icon's corner; the number is in the tooltip.
             const float g = std::round(9 * px);
@@ -137,9 +190,9 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
             ImGui::SetTooltip("%s", entry.tip.empty() ? label : entry.tip.c_str());
         }
     } else {
-        const float pad = std::round(26 * px);
-        const float size = std::round(24 * px);
-        draw_nav_icon(draw, ImVec2(at.x + pad, at.y + std::round((h - size) * 0.5f)), size, entry.icon, icon_color);
+        const float pad = std::round(28 * px);
+        const float size = std::round(26 * px);
+        draw_nav_icon(draw, ImVec2(at.x + pad, at.y + std::round((h - size) * 0.5f)), size, entry.icon, icon_color, selected);
         float right = at.x + w - pad;
         if (entry.count > 0) {
             // A pill on the right: the state's glyph and the number, in the state's colour.
