@@ -31,10 +31,11 @@ inline void merge_cjk(ImFontAtlas& atlas, ImFont* font, float size, float scale,
 
 // The font of `file` at `size`, the subset merged into it; null when there is no such file.
 inline ImFont* add_font(ImFontAtlas& atlas, const std::filesystem::path& file, float size, float scale,
-                        const i18n::FontData& cjk) {
+                        const i18n::FontData& cjk, unsigned index = 0) {
     std::error_code ec;
     if (!std::filesystem::is_regular_file(file, ec)) return nullptr;
     ImFontConfig config;
+    config.FontNo = index;
     config.OversampleH = 2;
     config.RasterizerMultiply = 1.06f;
     const auto name = file.u8string();  // ImGui opens it as UTF-8

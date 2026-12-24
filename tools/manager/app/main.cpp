@@ -187,8 +187,8 @@ void load_fonts(float scale, const ManagerFont& family) {
         windows_font.PixelSnapH = true;
         io.Fonts->AddFontFromMemoryTTF(const_cast<void*>(mapped.view), mapped.size, size, &windows_font);
     };
-    const auto add = [&](const wchar_t* file, float size) {
-        ImFont* font = anvil::ui::add_font(*io.Fonts, fonts / file, size, scale, cjk);
+    const auto add = [&](const FontFile& file, float size) {
+        ImFont* font = anvil::ui::add_font(*io.Fonts, fonts / file.path, size, scale, cjk, file.index);
         merge_windows(font, size);
         return font;
     };
@@ -202,9 +202,9 @@ void load_fonts(float scale, const ManagerFont& family) {
         merge_windows(fallback, body);
     }
     anvil::ui::g_body_size = body;
-    anvil::ui::g_title_font = add(available ? family.bold : L"seguisb.ttf", body);
+    anvil::ui::g_title_font = add(available ? family.bold : default_ui_font.bold, body);
     // Logs and crash reports: Consolas at 16 px, or the text's font.
-    anvil::ui::g_mono_font = add(L"consola.ttf", std::round(16.0f * scale));
+    anvil::ui::g_mono_font = add({L"consola.ttf"}, std::round(16.0f * scale));
     anvil::ui::use_anvil_style();
     ImGui::GetStyle().ScaleAllSizes(scale);
     ImGui::GetStyle().FontSizeBase = body;

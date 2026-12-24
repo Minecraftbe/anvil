@@ -120,8 +120,10 @@ ManagerSettings load_manager_settings() {
         settings.accent = table["accent"].value_or(settings.accent);
         const auto theme = table["theme"].value_or(std::string());
         if (theme == "light" || theme == "system") settings.theme = theme;
-        for (const auto& font : manager_fonts) {
-            if (family == font.name) settings.font = &font;
+        if (!family.empty() && family != default_ui_font.name) {
+            for (const auto& font : installed_fonts()) {
+                if (family == font.name) settings.font = &font;
+            }
         }
         if (size >= ManagerSettings::min_font_size && size <= ManagerSettings::max_font_size) settings.font_size = size;
     } catch (const toml::parse_error&) {
@@ -146,7 +148,7 @@ bool save_manager_settings(const ManagerSettings& settings, std::string& error) 
     toml::table table;
     table.insert("game_folder", utf8(settings.game_folder));
     table.insert("font_size", settings.font_size);
-    table.insert("font_family", std::string(settings.font->name));
+    table.insert("font_family", settings.font->name);
     table.insert("accent", settings.accent);
     table.insert("theme", settings.theme);
     if (!settings.updates.empty()) table.insert("updates", settings.updates);

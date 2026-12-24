@@ -2276,12 +2276,33 @@ void ManagerApp::draw_about_tab() {
     if (ImGui::RadioButton(tr("System"), theme == "system")) theme = "system";
     const ManagerFont* family = settings_.font;
     ImGui::TextUnformatted(tr("Font"));
-    ImGui::SetNextItemWidth(11.0f * ImGui::GetFontSize());
-    if (ImGui::BeginCombo("##font-family", family->name)) {
-        for (const auto& font : manager_fonts) {
-            if (ImGui::Selectable(font.name, family == &font)) family = &font;
-            if (family == &font) ImGui::SetItemDefaultFocus();
+    const float font_width = std::min(ImGui::GetContentRegionAvail().x, 21.0f * ImGui::GetFontSize());
+    ImGui::SetNextItemWidth(font_width);
+    if (ImGui::BeginCombo("##font-family", family->name.c_str(), ImGuiComboFlags_HeightLarge)) {
+        static ImGuiTextFilter search;
+        if (ImGui::IsWindowAppearing()) {
+            search.Clear();
+            ImGui::SetKeyboardFocusHere();
         }
+        ImGui::SetNextItemWidth(-1.0f);
+        const bool filtered = search.DrawWithHint("##filter", tr("Search fonts"));
+        const float height = std::min(9.0f * ImGui::GetTextLineHeightWithSpacing(), ImGui::GetMainViewport()->WorkSize.y * 0.4f);
+        ImGui::BeginChild("families", ImVec2(0, height));
+        if (filtered || ImGui::IsWindowAppearing()) ImGui::SetScrollY(0);
+        bool found = false;
+        const auto row = [&](const ManagerFont& font) {
+            if (!search.PassFilter(font.name.c_str())) return;
+            found = true;
+            if (ImGui::Selectable(font.name.c_str(), family == &font)) {
+                family = &font;
+                ImGui::CloseCurrentPopup();
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", font.name.c_str());
+        };
+        row(default_ui_font);
+        for (const auto& font : installed_fonts()) row(font);
+        if (!found) weak(tr("No matching fonts"));
+        ImGui::EndChild();
         ImGui::EndCombo();
     }
     ImGui::TextUnformatted(tr("Font size"));
