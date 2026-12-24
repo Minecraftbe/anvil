@@ -1,4 +1,6 @@
 /build/
+/build-vs2026/
+/Build Anvil Manager.lnk
 /out/
 /.vs/
 *.dll
