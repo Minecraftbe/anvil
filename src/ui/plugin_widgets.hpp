@@ -214,11 +214,20 @@ inline bool toggle(const char* id, bool on, const char* word, bool disabled, boo
     const ImVec4 fill = on ? (held ? kEmberActive : hovered ? kEmberHovered : kEmber) : (held ? kFrame : hovered ? kPanel : kWindow);
     draw->AddRectFilled(at, ImVec2(at.x + w, at.y + h), ImGui::GetColorU32(fill), h * 0.5f);
     draw->AddRect(at, ImVec2(at.x + w, at.y + h), ImGui::GetColorU32(on ? kEmber : (hovered ? kText : kControlOutline)), h * 0.5f);
-    // The knob: 14 px in a 22 px track, 18 in a 26 one.
-    const float radius = std::round(h * 0.5f - px(4));
+    // A smaller thumb at rest makes off distinct even without the track color.
+    const float radius = std::round(h * (held ? 0.43f : on ? 0.38f : 0.29f));
     const float inset = h * 0.5f;
     const ImVec2 knob(on ? at.x + w - inset : at.x + inset, at.y + h * 0.5f);
+    if (hovered || held) {
+        draw->AddCircleFilled(knob, std::min(frame * 0.5f, h * 0.68f),
+                              ImGui::GetColorU32(with_alpha(on ? kOnEmber : kText, held ? 0.16f : 0.09f)));
+    }
     draw->AddCircleFilled(knob, radius, ImGui::GetColorU32(on ? kOnEmber : (hovered ? kText : kTextWeak)));
+    if (on) {
+        const ImVec2 tick[] = {{knob.x - radius * 0.53f, knob.y}, {knob.x - radius * 0.15f, knob.y + radius * 0.36f},
+                               {knob.x + radius * 0.54f, knob.y - radius * 0.38f}};
+        draw->AddPolyline(tick, 3, ImGui::GetColorU32(fill), std::max(1.25f, radius * 0.21f));
+    }
     if (word != nullptr) {
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();

@@ -1208,15 +1208,15 @@ void ManagerApp::draw_overview_tab() {
     {
         ImDrawList* draw = ImGui::GetWindowDrawList();
         const ImVec2 at = ImGui::GetCursorScreenPos();
-        const float square = std::round(mui::px(48));
-        draw->AddRectFilled(at, ImVec2(at.x + square, at.y + square),
-                            ImGui::GetColorU32(::anvil::ui::with_alpha(::anvil::ui::tone_color(tone), 0.14f)), mui::px(10));
+        const float square = std::round(mui::px(52));
+        draw->AddCircleFilled({at.x + square * 0.5f, at.y + square * 0.5f}, square * 0.5f,
+                              ImGui::GetColorU32(mui::with_alpha(mui::tone_color(tone), 0.14f)));
         const float g = std::round(mui::px(26));
         ::anvil::ui::tone_glyph(draw, ImVec2(at.x + std::round((square - g) * 0.5f), at.y + std::round((square - g) * 0.5f)), g, tone);
         ImGui::SetCursorScreenPos(ImVec2(at.x + square + std::round(mui::px(16)), at.y));
         ImGui::BeginGroup();
         ImGui::PushFont(::anvil::ui::g_title_font, ::anvil::ui::title_size());
-        ImGui::TextUnformatted(headline.c_str());
+        mui::text_wrapped(headline);
         ImGui::PopFont();
         weak_wrapped(line);
         ImGui::EndGroup();

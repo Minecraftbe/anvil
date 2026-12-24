@@ -59,22 +59,23 @@ inline void apply_colors(const Accent& accent, bool light = false);
 inline void use_anvil_style() {
     ImGuiStyle& style = ImGui::GetStyle();
     style = ImGuiStyle();
-    // A button and a field are 32 px high on a 19 px text, with 12 px at their sides.
-    style.WindowPadding = ImVec2(14, 14);
-    style.FramePadding = ImVec2(12, 6.5f);
-    style.ItemSpacing = ImVec2(8, 7);
-    style.ItemInnerSpacing = ImVec2(7, 4);
+    style.WindowPadding = ImVec2(16, 16);
+    style.FramePadding = ImVec2(12, 8);
+    style.ItemSpacing = ImVec2(8, 8);
+    style.ItemInnerSpacing = ImVec2(8, 4);
+    style.CellPadding = ImVec2(6, 4);
     style.WindowRounding = 20;
     style.ChildRounding = 16;
     style.PopupRounding = 16;
-    style.FrameRounding = 10;
+    style.FrameRounding = 9;
     style.GrabRounding = 16;
     style.TabRounding = 12;
     style.WindowBorderSize = 1;
     style.ChildBorderSize = 1;
     style.PopupBorderSize = 1;
     style.FrameBorderSize = 1;
-    style.ScrollbarSize = 12;
+    style.ScrollbarSize = 10;
+    style.GrabMinSize = 14;
     style.ScrollbarRounding = 12;
     style.TabBarOverlineSize = 2;
     // A section label: its text at the left, a hairline to the right edge.
@@ -119,7 +120,7 @@ inline void apply_colors(const Accent& accent, bool light) {
     c[ImGuiCol_WindowBg] = kWindow;
     c[ImGuiCol_ChildBg] = kPanel;
     c[ImGuiCol_PopupBg] = kPanel;
-    c[ImGuiCol_Border] = kBorder;
+    c[ImGuiCol_Border] = kLine;
     c[ImGuiCol_BorderShadow] = ImVec4(0, 0, 0, 0);
     c[ImGuiCol_FrameBg] = kFrame;
     c[ImGuiCol_FrameBgHovered] = kFrameHovered;
@@ -132,8 +133,7 @@ inline void apply_colors(const Accent& accent, bool light) {
     c[ImGuiCol_ScrollbarGrab] = kBorder;
     c[ImGuiCol_ScrollbarGrabHovered] = kBorderHovered;
     c[ImGuiCol_ScrollbarGrabActive] = kEmber;
-    // checkbox() in forge_widgets.hpp draws Forge's box itself; ImGui's own keeps an
-    // lavender tick on a lavender-tinted box, which stays readable while hovered.
+    // Native checkboxes use the same accent as the custom switches.
     c[ImGuiCol_CheckMark] = kEmber;
     c[ImGuiCol_CheckboxSelectedBg] = rgb(accent.checked);
     c[ImGuiCol_SliderGrab] = kEmber;
@@ -142,7 +142,7 @@ inline void apply_colors(const Accent& accent, bool light) {
     c[ImGuiCol_Button] = kFrame;
     c[ImGuiCol_ButtonHovered] = kFrameHovered;
     c[ImGuiCol_ButtonActive] = kFrameActive;
-    // Selectables, tree nodes, collapsing headers: the lavender tint of a selection.
+    // Selectables, tree nodes and collapsing headers.
     c[ImGuiCol_Header] = kSel;
     c[ImGuiCol_HeaderHovered] = with_alpha(kEmber, 0.20f);
     c[ImGuiCol_HeaderActive] = with_alpha(kEmber, 0.26f);
@@ -182,7 +182,7 @@ inline void apply_colors(const Accent& accent, bool light) {
     c[ImGuiCol_ModalWindowDimBg] = rgb(0x100e18, light ? 0.36f : 0.66f);
 }
 
-// The semibold font, Segoe UI Semibold with the CJK fonts merged into it, loaded
+// The selected family's heading face with the CJK fonts merged into it, loaded
 // at the body's size and drawn at the sizes of the type scale (page titles,
 // headings, names); null where Windows has none, and the text's font stands in.
 inline ImFont* g_title_font = nullptr;
@@ -197,7 +197,7 @@ inline float g_body_size = 0.0f;
 inline float px(float n) { return n * ImGui::GetFontSize() / kBodyPx; }
 
 // The solid button: the one action a screen wants ("Play EU4", a dialog's confirm,
-// "Restart now"), lavender with dark text. A screen shows one (docs/ui-forge-2.md §1,
+// "Restart now"), using the active accent. A screen shows one (docs/ui-forge-2.md §1,
 // decision 3); a page's own main action is tonal_button, everything else plain.
 inline bool primary_button(const char* label, const ImVec2& size = ImVec2(0, 0)) {
     ImGui::PushStyleColor(ImGuiCol_Button, kEmber);

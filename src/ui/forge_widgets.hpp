@@ -244,11 +244,13 @@ inline bool tonal_button(const char* label, const ImVec2& size = ImVec2(0, 0)) {
     ImGui::PushStyleColor(ImGuiCol_Button, kTint);
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, with_alpha(kEmber, 0.22f));
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, with_alpha(kEmber, 0.30f));
-    ImGui::PushStyleColor(ImGuiCol_Border, kEmber);
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
     ImGui::PushStyleColor(ImGuiCol_Text, kTonal);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight());
     if (g_title_font != nullptr) ImGui::PushFont(g_title_font, ImGui::GetFontSize());
     const bool pressed = ImGui::Button(label, size);
     if (g_title_font != nullptr) ImGui::PopFont();
+    ImGui::PopStyleVar();
     ImGui::PopStyleColor(5);
     return pressed;
 }
@@ -303,7 +305,7 @@ inline void tag(const char* text, bool warn = false) {
     ImVec2 at = ImGui::GetCursorScreenPos();
     at.y = std::round(at.y + (line - h) * 0.5f);
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(at, ImVec2(at.x + w, at.y + h), ImGui::GetColorU32(warn ? with_alpha(kWarn, 0.12f) : ImVec4(1, 1, 1, 0.07f)), px(4));
+    draw->AddRectFilled(at, ImVec2(at.x + w, at.y + h), ImGui::GetColorU32(warn ? with_alpha(kWarn, 0.12f) : with_alpha(kText, 0.07f)), px(7));
     begin_meta();
     draw->AddText(ImVec2(at.x + std::round(px(7)), std::round(at.y + (h - ImGui::GetFontSize()) * 0.5f)),
                   ImGui::GetColorU32(warn ? kWarn : kTextWeak), text);
@@ -350,10 +352,11 @@ inline bool danger_button(const char* label, const ImVec2& size = ImVec2(0, 0)) 
     ImGui::PushStyleColor(ImGuiCol_Border, kBad);
     ImGui::PushStyleColor(ImGuiCol_Text, kBad);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight());
     if (g_title_font != nullptr) ImGui::PushFont(g_title_font, ImGui::GetFontSize());
     const bool pressed = ImGui::Button(label, size);
     if (g_title_font != nullptr) ImGui::PopFont();
-    ImGui::PopStyleVar();
+    ImGui::PopStyleVar(2);
     ImGui::PopStyleColor(5);
     return pressed;
 }
@@ -412,7 +415,7 @@ inline void begin_banner(const char* id, Tone tone) {
     const float alpha = tone == Tone::Bad ? 0.45f : tone == Tone::Warn ? 0.40f : 0.35f;
     ImGui::PushStyleColor(ImGuiCol_ChildBg, kRaised);
     ImGui::PushStyleColor(ImGuiCol_Border, with_alpha(tone_color(tone), alpha));
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, px(10));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, px(16));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(px(14)), std::round(px(12))));
     ImGui::BeginChild(id, ImVec2(0, 0),
                       ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_Borders,
@@ -456,20 +459,26 @@ inline void begin_card(const char* id) {
 
 inline void end_card() { ImGui::EndChild(); }
 
-// A list row (Forge 2 `.lrow`): a selectable `lines` lines high, hover
-// `raised`, the selection's ember tint with a 3 px ember bar at its left edge,
-// as the sidebar draws its page. The caller draws the glyph, the name
-// (draw_strong) and the lines under it from row_text_x.
+// Keep the full hit target and navigation cursor, with a rounded selection
+// and a short indicator that remains visible in monochrome.
 inline bool list_row(const char* id, bool selected, int lines) {
     const float pad = ImGui::GetStyle().FramePadding.y;
-    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, selected ? ImGui::GetStyleColorVec4(ImGuiCol_HeaderHovered) : kRaised);
+    ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32_BLACK_TRANS);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32_BLACK_TRANS);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, IM_COL32_BLACK_TRANS);
     const bool clicked = ImGui::Selectable(id, selected, ImGuiSelectableFlags_None,
                                            ImVec2(0, ImGui::GetTextLineHeight() * static_cast<float>(lines) + pad * 2));
-    ImGui::PopStyleColor();
-    if (selected) {
+    ImGui::PopStyleColor(3);
+    const bool hovered = ImGui::IsItemHovered();
+    if (selected || hovered) {
         const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
-        const float bar = std::round(px(3));
-        ImGui::GetWindowDrawList()->AddRectFilled(min, ImVec2(min.x + bar, max.y), ImGui::GetColorU32(kEmber));
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        const ImVec4 fill = selected ? with_alpha(kEmber, hovered ? 0.20f : 0.14f) : kRaised;
+        draw->AddRectFilled({min.x, min.y + px(2)}, {max.x, max.y - px(2)}, ImGui::GetColorU32(fill), px(12));
+        if (selected) {
+            const float inset = (max.y - min.y) * 0.26f;
+            draw->AddRectFilled({min.x, min.y + inset}, {min.x + px(3), max.y - inset}, ImGui::GetColorU32(kEmber), px(2));
+        }
     }
     return clicked;
 }
