@@ -25,8 +25,9 @@ Keep the upstream behavior of the EU4 1.37.5 plugin loader intact.
 - Work directly on main in Minecraftbe/anvil. Make small, focused Conventional
   Commits as each change is complete. Preserve individual commits when integrating
   branches. Review the diff and run git diff --check before pushing.
-- Verify the destination before pushing. Use git@github.com:Minecraftbe/anvil.git
-  for SSH pushes. HTTPS is fine for cloning and fetching. Respect local SSH routing.
+- Verify that origin points to https://github.com/Minecraftbe/anvil.git and push
+  with `git push origin main`. If HTTPS authentication fails, report it and keep
+  using origin. Do not switch to SSH or change credentials without the owner's request.
   Never force-push, overwrite unrelated changes or bypass branch protection.
 - Do not open pull requests or push changes to upstream. Do not create tags,
   publish releases, mirror downloads or deploy websites.
