@@ -45,15 +45,15 @@ void style_caption(HWND window, bool light) {
     DwmSetWindowAttribute(window, kDarkMode, &dark, sizeof(dark));
     const int round = 2;  // DWMWCP_ROUND
     DwmSetWindowAttribute(window, kCorners, &round, sizeof(round));
-    const COLORREF surface = light ? RGB(242, 239, 247) : RGB(15, 13, 19);
+    const COLORREF surface = light ? RGB(239, 242, 245) : RGB(15, 13, 19);
     DwmSetWindowAttribute(window, kCaptionColor, &surface, sizeof(surface));
     caption_activity(window, GetActiveWindow() == window);
 }
 
 void caption_activity(HWND window, bool active) {
-    const COLORREF border = light_caption ? (active ? RGB(184, 177, 196) : RGB(221, 216, 229))
+    const COLORREF border = light_caption ? (active ? RGB(180, 189, 198) : RGB(221, 227, 232))
                                           : (active ? RGB(112, 107, 121) : RGB(73, 69, 79));
-    const COLORREF text = light_caption ? (active ? RGB(28, 27, 32) : RGB(87, 82, 99))
+    const COLORREF text = light_caption ? (active ? RGB(28, 27, 32) : RGB(83, 94, 105))
                                         : (active ? RGB(230, 224, 233) : RGB(187, 181, 194));
     DwmSetWindowAttribute(window, kBorderColor, &border, sizeof(border));
     DwmSetWindowAttribute(window, kTextColor, &text, sizeof(text));

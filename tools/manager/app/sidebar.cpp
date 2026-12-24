@@ -107,10 +107,14 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const char* label = i18n::tr(entry.id);
     if (selected || hovered) {
-        const float inset = std::round(6 * px);
-        const ImVec4 fill = selected ? with_alpha(kEmber, hovered ? 0.25f : 0.18f) : kRaised;
+        const float inset = std::round((rail ? 6 : 12) * px);
+        const ImVec4 fill = selected ? with_alpha(kEmber, hovered ? 0.19f : 0.12f) : kRaised;
         draw->AddRectFilled(ImVec2(at.x + inset, at.y), ImVec2(at.x + w - inset, at.y + h),
-                            ImGui::GetColorU32(fill), h * 0.5f);
+                            ImGui::GetColorU32(fill), h * 0.32f);
+        if (selected && !rail) {
+            draw->AddRectFilled({at.x + inset, at.y + h * 0.28f}, {at.x + inset + 3 * px, at.y + h * 0.72f},
+                                ImGui::GetColorU32(kEmber), 2 * px);
+        }
     }
     const ImU32 icon_color = ImGui::GetColorU32(selected ? kEmber : hovered ? kText : kTextWeak);
     const ImVec4 count_color = entry.warn ? (entry.bad ? kBad : kWarn) : kInfo;
@@ -133,7 +137,7 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
             ImGui::SetTooltip("%s", entry.tip.empty() ? label : entry.tip.c_str());
         }
     } else {
-        const float pad = std::round(18 * px);
+        const float pad = std::round(26 * px);
         const float size = std::round(22 * px);
         draw_nav_icon(draw, ImVec2(at.x + pad, at.y + std::round((h - size) * 0.5f)), size, entry.icon, icon_color);
         float right = at.x + w - pad;

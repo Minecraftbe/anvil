@@ -9,6 +9,7 @@
 status = "draft"
 
 [text]
+"Standard plugins" = "标准插件"
 "Appearance" = "显示设置"
 "Typography" = "文字样式"
 "Font" = "字体"

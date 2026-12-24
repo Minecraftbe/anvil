@@ -843,7 +843,7 @@ void ManagerApp::draw() {
         const bool rail = viewport->WorkSize.x < font * 53.0f;
         ImGui::PushStyleColor(ImGuiCol_ChildBg, kBackground);
         ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, std::round(10 * font / kBodyPx)));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, std::round(18 * font / kBodyPx)));
         ImGui::BeginChild("sidebar", ImVec2(std::round(font * (rail ? 3.6f : 12.5f)), 0), ImGuiChildFlags_AlwaysUseWindowPadding);
         ImGui::PopStyleVar(2);
         ImGui::PopStyleColor();
@@ -890,8 +890,10 @@ void ManagerApp::draw_sidebar(bool rail) {
                          update.state == UpdateState::Running);
     const fs::path gog_start = gog_ ? gog_program(game_) : fs::path();
     const char* play_word = running_ ? tr("EU4 is running") : tr("Play EU4");
-    const std::string play = rail ? std::string("###play") : std::string(play_word) + "###play";
     const float play_width = ImGui::GetContentRegionAvail().x - pad;
+    const float play_text = ImGui::CalcTextSize(play_word).x;
+    const bool show_icon = !running_ && play_text + 3.5f * ImGui::GetFontSize() < play_width;
+    const std::string play = rail || show_icon ? "###play" : std::string(play_word) + "###play";
     const ImVec2 play_size(play_width, ImGui::GetFrameHeight() + style.FramePadding.y);
     if (yields ? ImGui::Button(play.c_str(), play_size) : primary_button(play.c_str(), play_size)) {
         const bool started = launch_game(gog_start);
@@ -902,10 +904,15 @@ void ManagerApp::draw_sidebar(bool rail) {
             show_message(tr("Steam did not start"), tr("Windows could not open steam://rungameid/236850. Is Steam installed?"));
         }
     }
-    if (rail) {
+    if (rail || show_icon) {
         const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
-        draw_play_glyph(ImGui::GetWindowDrawList(), ImVec2((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f),
-                        ImGui::GetTextLineHeight() * 0.62f, ImGui::GetColorU32(yields ? kText : kOnEmber));
+        const float line = ImGui::GetTextLineHeight();
+        const float y = (min.y + max.y) * 0.5f;
+        const float x = (min.x + max.x - (rail ? 0.0f : play_text + line * 1.2f)) * 0.5f;
+        const auto ink = ImGui::GetColorU32(yields ? kText : kOnEmber);
+        auto* draw = ImGui::GetWindowDrawList();
+        draw_play_glyph(draw, {x + (rail ? 0.0f : line * 0.31f), y}, line * 0.62f, ink);
+        if (!rail) draw->AddText({std::round(x + line * 1.2f), std::round(y - line * 0.5f)}, ink, play_word);
     }
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
@@ -958,15 +965,12 @@ void ManagerApp::draw_sidebar(bool rail) {
         ImGui::EndDisabled();
     };
     const auto gap = [&] {
-        if (rail) {
-            ImGui::Dummy(ImVec2(0, std::round(4 * px)));
-            const ImVec2 at = ImGui::GetCursorScreenPos();
-            const float w = ImGui::GetContentRegionAvail().x;
-            ImGui::GetWindowDrawList()->AddLine(ImVec2(at.x + pad, at.y), ImVec2(at.x + w - pad, at.y), ImGui::GetColorU32(kLine));
-            ImGui::Dummy(ImVec2(0, std::round(5 * px)));
-        } else {
-            ImGui::Dummy(ImVec2(0, std::round(12 * px)));
-        }
+        const float space = std::round((rail ? 5 : 9) * px);
+        ImGui::Dummy({0, space});
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const float w = ImGui::GetContentRegionAvail().x;
+        ImGui::GetWindowDrawList()->AddLine({at.x + pad, at.y}, {at.x + w - pad, at.y}, ImGui::GetColorU32(kLine));
+        ImGui::Dummy({0, space});
     };
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, std::round(2 * px)));
     // An Anvil update this Manager offers counts on Overview, where its card is.
@@ -1455,6 +1459,7 @@ void ManagerApp::draw_overview_tab() {
     if (begin_facts("installed")) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
+        ImGui::AlignTextToFramePadding();
         ImGui::TextColored(kTextWeak, "%s", tr("Game"));
         ImGui::TableNextColumn();
         ImGui::AlignTextToFramePadding();
@@ -1466,7 +1471,7 @@ void ManagerApp::draw_overview_tab() {
         }
         ImGui::SameLine();
         ImGui::BeginDisabled(running_ || benchmark_.busy() || updating());
-        if (ImGui::SmallButton(tr("Change..."))) {
+        if (text_button(tr("Change..."))) {
             if (const auto dir = pick_folder(window_, game_)) choose_game(*dir);
         }
         ImGui::EndDisabled();
@@ -1628,7 +1633,7 @@ void ManagerApp::draw_install_state() {
     }
     ImGui::Spacing();
     begin_banner("state", tone);
-    wrapped(state);
+    mui::strong_wrapped(state.c_str());
     if (inst.dll != Installation::Dll::Foreign && !inst.legacy.empty()) {
         // A replace that was interrupted (M2, #541): installing finishes it.
         wrapped(trf("{0} is installed in this folder. Anvil replaces it: its files move to {1}, and "
@@ -1657,9 +1662,15 @@ void ManagerApp::draw_install_state() {
         }
     }
     // What installing does, then the button, which opens the dialog that lists the changes ("..." in its label).
+    mui::begin_meta();
     weak_wrapped(trf("Copies version.dll, the standard plugins ({0}) and this Manager into the game folder. Your anvil.toml, "
                      "plugins and their settings stay.",
-                     {join(package_->standard_plugins)}));
+                     {std::to_string(package_->standard_plugins.size())}));
+    if (ImGui::TreeNode("install-plugins", "%s", tr("Standard plugins"))) {
+        weak_wrapped(join(package_->standard_plugins));
+        ImGui::TreePop();
+    }
+    mui::end_meta();
     ImGui::BeginDisabled(read_only());
     const std::string label = !inst.legacy.empty()                 ? trf("Replace {0}...", {inst.legacy_name()})
                               : inst.dll != Installation::Dll::Anvil ? trf("Install Anvil {0}...", {version})

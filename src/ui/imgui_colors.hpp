@@ -88,20 +88,20 @@ inline void use_anvil_style() {
 
 // Apply between frames without resetting DPI-scaled metrics or rebuilding fonts.
 inline void apply_colors(const Accent& accent, bool light) {
-    kBackground = rgb(light ? 0xf2eff7 : 0x0f0d13);
-    kWindow = rgb(light ? 0xfaf8ff : 0x141218);
+    kBackground = rgb(light ? 0xeff2f5 : 0x0f0d13);
+    kWindow = rgb(light ? 0xf7f9fb : 0x141218);
     kPanel = rgb(light ? 0xffffff : 0x211f26);
-    kRaised = rgb(light ? 0xf0edf6 : 0x2b2930);
-    kFrame = rgb(light ? 0xeae7f0 : 0x36343b);
-    kFrameHovered = rgb(light ? 0xe2deec : 0x413e49);
-    kFrameActive = rgb(light ? 0xd9d4e5 : 0x4b4656);
-    kLine = rgb(light ? 0xddd8e5 : 0x49454f);
-    kBorder = rgb(light ? 0xb8b1c4 : 0x706b79);
-    kBorderHovered = rgb(light ? 0x797385 : 0x938f99);
-    kControlOutline = rgb(light ? 0x706a7b : 0x938f99);
+    kRaised = rgb(light ? 0xf0f3f6 : 0x2b2930);
+    kFrame = rgb(light ? 0xe9edf1 : 0x36343b);
+    kFrameHovered = rgb(light ? 0xdfe5eb : 0x413e49);
+    kFrameActive = rgb(light ? 0xd5dde5 : 0x4b4656);
+    kLine = rgb(light ? 0xdde3e8 : 0x49454f);
+    kBorder = rgb(light ? 0xb4bdc6 : 0x706b79);
+    kBorderHovered = rgb(light ? 0x727b85 : 0x938f99);
+    kControlOutline = rgb(light ? 0x67717b : 0x938f99);
     kText = rgb(light ? 0x1c1b20 : 0xe6e0e9);
-    kTextWeak = rgb(light ? 0x474451 : 0xcac4d0);
-    kTextDim = rgb(light ? 0x575263 : 0xbbb5c2);
+    kTextWeak = rgb(light ? 0x414953 : 0xcac4d0);
+    kTextDim = rgb(light ? 0x535e69 : 0xbbb5c2);
     kGood = rgb(light ? 0x14633e : 0x91d5ac);
     kWarn = rgb(light ? 0x754800 : 0xffd180);
     kBad = rgb(light ? 0x9f201c : 0xffb4ab);

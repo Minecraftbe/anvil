@@ -54,7 +54,20 @@ inline ImVec4 tone_color(Tone tone) {
 inline void tone_glyph(ImDrawList* draw, ImVec2 at, float size, Tone tone) {
     switch (tone) {
         case Tone::Good: draw_glyph(draw, at, size, Glyph::On); break;
-        case Tone::Warn: draw_glyph(draw, at, size, Glyph::Attention); break;
+        case Tone::Warn: {
+            if (size < px(16)) {
+                draw_glyph(draw, at, size, Glyph::Attention);
+                break;
+            }
+            const auto ink = ImGui::GetColorU32(kWarn);
+            const float x = at.x + size * 0.5f;
+            const float stroke = std::max(1.5f, size * 0.08f);
+            draw->AddTriangle({x, at.y + size * 0.08f}, {at.x + size * 0.95f, at.y + size * 0.88f},
+                              {at.x + size * 0.05f, at.y + size * 0.88f}, ink, stroke);
+            draw->AddLine({x, at.y + size * 0.37f}, {x, at.y + size * 0.58f}, ink, stroke);
+            draw->AddCircleFilled({x, at.y + size * 0.72f}, stroke * 0.58f, ink);
+            break;
+        }
         case Tone::Bad: draw_glyph(draw, at, size, Glyph::CannotLoad); break;
         case Tone::Info: draw_pending_dot(draw, ImVec2(at.x + size * 0.5f, at.y + size * 0.5f), size * 0.22f); break;
     }
@@ -405,18 +418,18 @@ inline void draw_icon_square(ImDrawList* draw, ImVec2 at, Tone tone) {
     tone_glyph(draw, ImVec2(at.x + inset, at.y + inset), g, tone);
 }
 
-// A banner (Forge 2 `.ban`): `raised`, radius 10, a 1 px border of its tone and
+// A banner uses the panel surface, a subtle border in its tone and
 // the tone's icon in a square at its left; the text stays `text`, so a long
 // explanation reads at length. Its contents (text, a list, its actions) go
 // between begin_banner and end_banner, indented past the square.
 inline float banner_indent() { return icon_square_size() + std::round(px(12)); }
 
 inline void begin_banner(const char* id, Tone tone) {
-    const float alpha = tone == Tone::Bad ? 0.45f : tone == Tone::Warn ? 0.40f : 0.35f;
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, kRaised);
+    const float alpha = tone == Tone::Bad ? 0.42f : 0.24f;
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, kPanel);
     ImGui::PushStyleColor(ImGuiCol_Border, with_alpha(tone_color(tone), alpha));
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, px(16));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(px(14)), std::round(px(12))));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(px(18)), std::round(px(16))));
     ImGui::BeginChild(id, ImVec2(0, 0),
                       ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_Borders,
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);

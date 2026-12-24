@@ -24,48 +24,50 @@ namespace mui = anvil::ui;
 using namespace ui;
 using i18n::tr;
 using i18n::trf;
-using ::anvil::ui::kText;
 using ::anvil::ui::kTextWeak;
 using update::Updates;
 
 namespace {
 
-// A choice as a row (the prototype's `.optrow`): a radio at the left, the
-// label in bold and its sentence under it; the chosen row has the ember's edge
-// and tint. `radio` false draws no circle (the question's rows).
-bool option_row(const char* id, const std::string& label, const std::string& sentence, bool on, bool disabled, bool radio) {
-    const ImGuiStyle& style = ImGui::GetStyle();
-    const float pad_x = std::round(mui::px(12)), pad_y = std::round(mui::px(10));
+// Lay out the translated text first so the entire wrapped row is the hit target.
+bool option_row(const char* id, const std::string& label, const std::string& sentence, bool on, bool disabled) {
+    const float pad = std::round(mui::px(14));
     const float dot = std::round(mui::px(18));
-    const float gap = std::round(mui::px(12));
+    const float inset = pad + dot + std::round(mui::px(12));
     const float width = ImGui::GetContentRegionAvail().x;
-    const float text_x = pad_x + (radio ? dot + gap : 0.0f);
-    const float wrap = std::max(mui::px(80), width - text_x - pad_x);
-    const float line = ImGui::GetTextLineHeight();
-    const ImVec2 sentence_size = ImGui::CalcTextSize(sentence.c_str(), nullptr, false, wrap);
-    const float height = pad_y * 2 + line + style.ItemSpacing.y * 0.25f + sentence_size.y;
     const ImVec2 at = ImGui::GetCursorScreenPos();
-    ImGui::BeginDisabled(disabled);
-    const bool clicked = ImGui::InvisibleButton(id, ImVec2(width, height));
-    const bool hovered = ImGui::IsItemHovered();
-    ImGui::EndDisabled();
     ImDrawList* draw = ImGui::GetWindowDrawList();
+    ImDrawListSplitter layers;
+    layers.Split(draw, 2);
+    layers.SetCurrentChannel(draw, 1);
+    ImGui::BeginDisabled(disabled);
+    ImGui::SetCursorScreenPos({at.x + inset, at.y + pad});
+    ImGui::BeginGroup();
+    const float right = ImGui::GetCursorPosX() + std::max(1.0f, width - inset - pad);
+    mui::strong_wrapped(label.c_str(), right);
+    mui::begin_meta();
+    ImGui::PushStyleColor(ImGuiCol_Text, kTextWeak);
+    mui::text_wrapped_at(sentence, right);
+    ImGui::PopStyleColor();
+    mui::end_meta();
+    ImGui::EndGroup();
+    const float height = ImGui::GetItemRectSize().y + pad * 2;
+    ImGui::SetCursorScreenPos(at);
+    const bool clicked = ImGui::InvisibleButton(id, {width, height}, ImGuiButtonFlags_EnableNav);
+    const bool hovered = ImGui::IsItemHovered();
+    const bool focused = ImGui::IsItemFocused();
+    layers.SetCurrentChannel(draw, 0);
     const ImVec2 end(at.x + width, at.y + height);
-    const float round = std::round(mui::px(8));
-    const float alpha = disabled ? 0.55f : 1.0f;
-    const ImVec4 fill = on ? mui::with_alpha(mui::kEmber, 0.12f) : hovered ? mui::kFrame : mui::kRaised;
-    draw->AddRectFilled(at, end, ImGui::GetColorU32(fill), round);
-    draw->AddRect(at, end, ImGui::GetColorU32(on ? mui::kEmber : mui::kLine), round, std::max(1.0f, std::round(mui::px(1))));
-    if (radio) {
-        const ImVec2 centre(at.x + pad_x + dot * 0.5f, at.y + pad_y + line * 0.5f);
-        draw->AddCircle(centre, dot * 0.5f - 1.0f, ImGui::GetColorU32(mui::with_alpha(on ? mui::kEmber : kTextWeak, alpha)), 0,
-                        std::max(1.0f, std::round(mui::px(1.5f))));
-        if (on) draw->AddCircleFilled(centre, std::round(mui::px(4)), ImGui::GetColorU32(mui::kEmber));
-    }
-    mui::draw_strong(draw, ImVec2(at.x + text_x, at.y + pad_y), ImGui::GetColorU32(mui::with_alpha(kText, alpha)), label.c_str(),
-                     end.x - pad_x);
-    draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(at.x + text_x, at.y + pad_y + line + style.ItemSpacing.y * 0.25f),
-                  ImGui::GetColorU32(mui::with_alpha(kTextWeak, alpha)), sentence.c_str(), nullptr, wrap);
+    const float radius = mui::px(12);
+    const ImVec4 fill = on || hovered ? mui::with_alpha(mui::kEmber, on ? 0.12f : 0.06f) : mui::kPanel;
+    draw->AddRectFilled(at, end, ImGui::GetColorU32(fill), radius);
+    draw->AddRect(at, end, ImGui::GetColorU32(on || focused || hovered ? mui::kEmber : mui::kLine),
+                  radius, focused ? mui::px(2) : 1.0f);
+    const ImVec2 center(at.x + pad + dot * 0.5f, at.y + height * 0.5f);
+    draw->AddCircle(center, dot * 0.5f, ImGui::GetColorU32(on || hovered ? mui::kEmber : kTextWeak), 0, mui::px(1.7f));
+    if (on) draw->AddCircleFilled(center, mui::px(5), ImGui::GetColorU32(mui::kEmber));
+    layers.Merge(draw);
+    ImGui::EndDisabled();
     if (disabled && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetMouseCursor(ImGuiMouseCursor_NotAllowed);
     return clicked && !disabled;
 }
@@ -148,19 +150,24 @@ void ManagerApp::choose_updates(Updates value) {
 }
 
 void ManagerApp::draw_updates_question() {
-    begin_banner("ask-updates", Tone::Info);
-    ::anvil::ui::strong(tr("How should Anvil update?"));
-    ImGui::Dummy(ImVec2(0, std::round(mui::px(4))));
+    begin_card("ask-updates");
+    ImGui::PushFont(mui::g_title_font, mui::heading_size());
+    mui::text_wrapped(tr("How should Anvil update?"));
+    ImGui::PopFont();
+    ImGui::Spacing();
     // Automatic only while it can work (ADR 0026 point 13); the overlay asks the same.
-    if (auto_available() && option_row("ask-auto", tr("Update automatically"), sentence_of(Updates::Auto), false, false, false)) {
+    if (auto_available() && option_row("ask-auto", tr("Update automatically"), sentence_of(Updates::Auto), false, false)) {
         choose_updates(Updates::Auto);
     }
-    if (option_row("ask-notify", tr("Only tell me"), sentence_of(Updates::Notify), false, false, false)) choose_updates(Updates::Notify);
-    if (option_row("ask-off", tr("Never check"), sentence_of(Updates::Off), false, false, false)) choose_updates(Updates::Off);
+    if (option_row("ask-notify", tr("Only tell me"), sentence_of(Updates::Notify), false, false)) choose_updates(Updates::Notify);
+    if (option_row("ask-off", tr("Never check"), sentence_of(Updates::Off), false, false)) choose_updates(Updates::Off);
+    ImGui::Spacing();
+    mui::begin_meta();
     // ADR 0016: the check also reads the catalog and the team's list here.
     weak_wrapped(tr("With either check, the Manager and the game also read plugin updates, and the Manager reads withdrawn versions when it starts."));
     weak_wrapped(std::string(tr("One choice counts for the game and Anvil Manager.")) + " " + tr("You can change it later in the settings."));
-    end_banner(Tone::Info);
+    mui::end_meta();
+    end_card();
     ImGui::Spacing();
 }
 
@@ -170,13 +177,13 @@ void ManagerApp::draw_updates_list() {
     if (option_row("updates-auto", tr("Automatic"),
                    can_auto ? sentence_of(Updates::Auto)
                             : std::string(tr("Automatic needs releases signed by the Anvil team. It comes with a later update.")),
-                   now == Updates::Auto, !can_auto, true)) {
+                   now == Updates::Auto, !can_auto)) {
         choose_updates(Updates::Auto);
     }
-    if (option_row("updates-notify", tr("Tell me"), sentence_of(Updates::Notify), now == Updates::Notify, false, true)) {
+    if (option_row("updates-notify", tr("Tell me"), sentence_of(Updates::Notify), now == Updates::Notify, false)) {
         choose_updates(Updates::Notify);
     }
-    if (option_row("updates-off", tr("Off"), sentence_of(Updates::Off), now == Updates::Off, false, true)) choose_updates(Updates::Off);
+    if (option_row("updates-off", tr("Off"), sentence_of(Updates::Off), now == Updates::Off, false)) choose_updates(Updates::Off);
     if (now == Updates::Ask) state_row(mui::Glyph::Attention, sentence_of(Updates::Ask), ::anvil::ui::kInfo);
 }
 
