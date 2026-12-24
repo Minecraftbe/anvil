@@ -94,9 +94,9 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const float w = ImGui::GetContentRegionAvail().x;
     // Keep the full row hit target and keyboard focus ring around the inset pill.
-    ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32_TRANSPARENT);
-    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32_TRANSPARENT);
-    ImGui::PushStyleColor(ImGuiCol_HeaderActive, IM_COL32_TRANSPARENT);
+    ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32_BLACK_TRANS);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32_BLACK_TRANS);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, IM_COL32_BLACK_TRANS);
     const bool clicked = ImGui::Selectable("##nav", selected, ImGuiSelectableFlags_None, ImVec2(w, h));
     ImGui::PopStyleColor(3);
     const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
