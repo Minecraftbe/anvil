@@ -4,6 +4,8 @@
 [![Latest release](https://img.shields.io/github/v/release/happy-dwarf-team/anvil)](https://github.com/happy-dwarf-team/anvil/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/happy-dwarf-team/anvil)](LICENSE)
 
+> **This is a personal fork.** It is based on [happy-dwarf-team/anvil](https://github.com/happy-dwarf-team/anvil). The only difference from upstream: the in-game panel uses a Material Design theme instead of upstream's warm-dark "Forge 2" look. Plugin loading, the anvil-sdk API, the safety/permission rules and updates behave as upstream. Please report theme issues here; report loader/plugin bugs upstream.
+
 **Plugins for Europa Universalis IV, without touching `eu4.exe`.** Anvil is a `version.dll` that
 sits next to the game and loads plugins that make EU4 faster, add features or help modders. Steam
 updates and "Verify integrity of game files" keep working, and without `version.dll` the game
