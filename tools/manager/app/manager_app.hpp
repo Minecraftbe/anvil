@@ -102,6 +102,7 @@ public:
     void show_work();
     int font_size() const { return settings_.font_size; }
     const ManagerFont* font_family() const { return settings_.font; }
+    void apply_accent(bool style_reset);
     // A file dropped on the window: a plugin zip.
     void dropped(const std::filesystem::path& file);
     bool should_close() const { return close_; }
@@ -391,6 +392,7 @@ private:
     std::string package_error_;
     std::filesystem::path exe_;
     ManagerSettings settings_;
+    bool accent_dirty_ = true;
     BenchmarkTab benchmark_;
     bool benchmark_busy_ = false;  // in the last frame: the game folder is read again once a series ends
     std::vector<std::filesystem::path> steam_games_;

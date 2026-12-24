@@ -603,14 +603,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             graphics.resize_width = graphics.resize_height = 0;
             graphics.create_target();
         }
-        if (g_fonts_dirty || g_fonts_language != anvil::i18n::language() ||
-            loaded_font_size != app->font_size() || loaded_family != app->font_family()) {
+        const bool reload = g_fonts_dirty || g_fonts_language != anvil::i18n::language() ||
+                            loaded_font_size != app->font_size() || loaded_family != app->font_family();
+        if (reload) {
             ImGui_ImplDX11_InvalidateDeviceObjects();
             loaded_font_size = app->font_size();
             loaded_family = app->font_family();
             load_fonts(g_scale * (loaded_font_size / anvil::ui::kBodyPx), *loaded_family);
             g_fonts_dirty = false;
         }
+        app->apply_accent(reload);
 
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();

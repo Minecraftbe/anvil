@@ -117,6 +117,7 @@ ManagerSettings load_manager_settings() {
         settings.update_not_now = table["update_not_now"].value_or(std::string());
         const int size = table["font_size"].value_or(ManagerSettings::default_font_size);
         const auto family = table["font_family"].value_or(std::string());
+        settings.accent = table["accent"].value_or(settings.accent);
         for (const auto& font : manager_fonts) {
             if (family == font.name) settings.font = &font;
         }
@@ -144,6 +145,7 @@ bool save_manager_settings(const ManagerSettings& settings, std::string& error) 
     table.insert("game_folder", utf8(settings.game_folder));
     table.insert("font_size", settings.font_size);
     table.insert("font_family", std::string(settings.font->name));
+    table.insert("accent", settings.accent);
     if (!settings.updates.empty()) table.insert("updates", settings.updates);
     table.insert("check_releases", settings.check_releases);
     table.insert("asked_releases", settings.asked_releases);

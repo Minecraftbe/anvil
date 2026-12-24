@@ -26,15 +26,17 @@ inline constexpr ImVec4 kControlOutline = rgb(0x938f99);
 inline constexpr ImVec4 kText = rgb(0xe6e0e9);
 inline constexpr ImVec4 kTextWeak = rgb(0xcac4d0);
 inline constexpr ImVec4 kTextDim = rgb(0xbbb5c2);  // TextDisabled
-inline constexpr ImVec4 kEmber = rgb(0xd0bcff);
-inline constexpr ImVec4 kEmberHovered = rgb(0xe1d4ff);
-inline constexpr ImVec4 kEmberActive = rgb(0xb9a1f1);
-inline constexpr ImVec4 kOnEmber = rgb(0x381e72);
-inline constexpr ImVec4 kTonal = rgb(0xe8def8);
-// Primary at 14 %: the fill of a selected row, chip, segment and nav entry.
-inline constexpr ImVec4 kSel = rgb(0xd0bcff, 0.14f);
-// Primary at 12 %: the fill of a tonal button and of the "changed by you" tag.
-inline constexpr ImVec4 kTint = rgb(0xd0bcff, 0.12f);
+struct Accent {
+    int primary, hover, active, ink, tonal, checked;
+};
+inline constexpr Accent lavender{0xd0bcff, 0xe1d4ff, 0xb9a1f1, 0x381e72, 0xe8def8, 0x54446e};
+inline ImVec4 kEmber = rgb(lavender.primary);
+inline ImVec4 kEmberHovered = rgb(lavender.hover);
+inline ImVec4 kEmberActive = rgb(lavender.active);
+inline ImVec4 kOnEmber = rgb(lavender.ink);
+inline ImVec4 kTonal = rgb(lavender.tonal);
+inline ImVec4 kSel = rgb(lavender.primary, 0.14f);
+inline ImVec4 kTint = rgb(lavender.primary, 0.12f);
 // States: good (loads, allowed), warning (needs a look), bad (failed), info (waits for the next start).
 inline constexpr ImVec4 kGood = rgb(0x91d5ac);
 inline constexpr ImVec4 kWarn = rgb(0xffd180);
@@ -49,6 +51,8 @@ inline ImVec4 with_alpha(ImVec4 color, float alpha) {
     color.w = alpha;
     return color;
 }
+
+inline void apply_colors(const Accent& accent);
 
 // Sets the whole style, colours and sizes, at a scale of 1.
 inline void use_anvil_style() {
@@ -77,7 +81,19 @@ inline void use_anvil_style() {
     style.SeparatorTextAlign = ImVec2(0, 0.5f);
     style.SeparatorTextPadding = ImVec2(0, 4);
 
-    ImVec4* c = style.Colors;
+    apply_colors(lavender);
+}
+
+// Apply between frames without resetting DPI-scaled metrics or rebuilding fonts.
+inline void apply_colors(const Accent& accent) {
+    kEmber = rgb(accent.primary);
+    kEmberHovered = rgb(accent.hover);
+    kEmberActive = rgb(accent.active);
+    kOnEmber = rgb(accent.ink);
+    kTonal = rgb(accent.tonal);
+    kSel = rgb(accent.primary, 0.14f);
+    kTint = rgb(accent.primary, 0.12f);
+    ImVec4* c = ImGui::GetStyle().Colors;
     c[ImGuiCol_Text] = kText;
     c[ImGuiCol_TextDisabled] = kTextDim;
     c[ImGuiCol_WindowBg] = with_alpha(kWindow, 0.97f);
@@ -99,7 +115,7 @@ inline void use_anvil_style() {
     // checkbox() in forge_widgets.hpp draws Forge's box itself; ImGui's own keeps an
     // lavender tick on a lavender-tinted box, which stays readable while hovered.
     c[ImGuiCol_CheckMark] = kEmber;
-    c[ImGuiCol_CheckboxSelectedBg] = rgb(0x54446e);  // kPrimary at 28 % over kFrame
+    c[ImGuiCol_CheckboxSelectedBg] = rgb(accent.checked);
     c[ImGuiCol_SliderGrab] = kEmber;
     c[ImGuiCol_SliderGrabActive] = kEmberHovered;
     // Buttons are secondary by default; primary_button() draws the one main action.

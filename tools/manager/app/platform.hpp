@@ -53,6 +53,7 @@ struct ManagerSettings {
     static constexpr int default_font_size = 19, min_font_size = 16, max_font_size = 24;
     int font_size = default_font_size;  // Manager body text before Windows DPI scaling
     const ManagerFont* font = &manager_fonts[0];
+    std::string accent = "lavender";
 };
 ManagerSettings load_manager_settings();
 bool save_manager_settings(const ManagerSettings& settings, std::string& error);

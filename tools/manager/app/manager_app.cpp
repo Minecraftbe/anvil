@@ -2229,6 +2229,33 @@ std::string ManagerApp::make_problem_report() const {
     return problem_report(input);
 }
 
+namespace {
+struct AccentOption {
+    const char* id;
+    const char* label;
+    ::anvil::ui::Accent colors;
+};
+constexpr AccentOption accents[] = {
+    {"lavender", N_("Lavender"), ::anvil::ui::lavender},
+    {"blue", N_("Sky blue"), {0xabc7ff, 0xd0e1ff, 0x8fb2ef, 0x002f65, 0xd7e3ff, 0x374d71}},
+    {"mint", N_("Mint"), {0x83dbc4, 0xa2ebd8, 0x6ac4ad, 0x00382e, 0xb2f5e2, 0x285449}},
+    {"peach", N_("Peach"), {0xffb68c, 0xffd2b8, 0xf19c69, 0x512300, 0xffdbc8, 0x66412c}},
+};
+
+const AccentOption& accent_for(std::string_view id) {
+    for (const auto& option : accents) {
+        if (id == option.id) return option;
+    }
+    return accents[0];
+}
+}  // namespace
+
+void ManagerApp::apply_accent(bool style_reset) {
+    if (!style_reset && !accent_dirty_) return;
+    ::anvil::ui::apply_colors(accent_for(settings_.accent).colors);
+    accent_dirty_ = false;
+}
+
 void ManagerApp::draw_about_tab() {
     ::anvil::ui::section(tr("Appearance"));
     const ManagerFont* family = settings_.font;
@@ -2257,7 +2284,24 @@ void ManagerApp::draw_about_tab() {
     ImGui::BeginDisabled(size == ManagerSettings::default_font_size);
     if (ImGui::Button(tr("Reset"))) size = ManagerSettings::default_font_size;
     ImGui::EndDisabled();
-    if (!screenshot_ && (size != settings_.font_size || family != settings_.font)) {
+    ImGui::TextUnformatted(tr("Accent color"));
+    const AccentOption* accent = &accent_for(settings_.accent);
+    ImGui::SetNextItemWidth(11.0f * ImGui::GetFontSize());
+    if (ImGui::BeginCombo("##accent", tr(accent->label))) {
+        for (const auto& option : accents) {
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            const float radius = ImGui::GetFontSize() * 0.32f;
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + radius * 3.5f);
+            if (ImGui::Selectable(tr(option.label), accent == &option)) accent = &option;
+            ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(at.x + radius, at.y + ImGui::GetFontSize() * 0.5f),
+                radius, ImGui::GetColorU32(::anvil::ui::rgb(option.colors.primary)));
+            if (accent == &option) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    if (!screenshot_ && (size != settings_.font_size || family != settings_.font || settings_.accent != accent->id)) {
+        accent_dirty_ = settings_.accent != accent->id;
+        settings_.accent = accent->id;
         settings_.font = family;
         settings_.font_size = size;
         std::string error;
