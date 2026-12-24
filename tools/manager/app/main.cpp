@@ -154,7 +154,7 @@ MappedFont map_system_font(const fs::path& path) {
     return font;
 }
 
-void load_fonts(float scale) {
+void load_fonts(float scale, const ManagerFont& family) {
     ImGuiIO& io = ImGui::GetIO();
     io.Fonts->Clear();
     wchar_t windows[MAX_PATH] = {};
@@ -195,10 +195,13 @@ void load_fonts(float scale) {
     // draws at any size, so the semibold one is loaded once at the body's size and
     // drawn at the title's, the heading's and the names' sizes (forge_widgets.hpp).
     float body = anvil::ui::kBodyPx * scale;
-    merge_windows(anvil::ui::add_text_font(*io.Fonts, fonts, body, scale, cjk), body);
+    const bool available = add(family.regular, body) != nullptr;
+    if (!available) {
+        ImFont* fallback = anvil::ui::add_text_font(*io.Fonts, fonts, body, scale, cjk);
+        merge_windows(fallback, body);
+    }
     anvil::ui::g_body_size = body;
-    // Titles, headings and names: Segoe UI Semibold, or the text's font.
-    anvil::ui::g_title_font = add(L"seguisb.ttf", body);
+    anvil::ui::g_title_font = add(available ? family.bold : L"seguisb.ttf", body);
     // Logs and crash reports: Consolas at 16 px, or the text's font.
     anvil::ui::g_mono_font = add(L"consola.ttf", 16.0f * scale);
     anvil::ui::use_anvil_style();
@@ -556,6 +559,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
                                             shot ? ManagerApp::Relaunched{} : relaunched);
     g_app = app.get();
     int loaded_font_size = 0;
+    const ManagerFont* loaded_family = nullptr;
 
     // The screenshot mode: the tabs to draw, each given frames to settle after
     // the folder is read; 60 s at most for the whole.
@@ -599,10 +603,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             graphics.resize_width = graphics.resize_height = 0;
             graphics.create_target();
         }
-        if (g_fonts_dirty || g_fonts_language != anvil::i18n::language() || loaded_font_size != app->font_size()) {
+        if (g_fonts_dirty || g_fonts_language != anvil::i18n::language() ||
+            loaded_font_size != app->font_size() || loaded_family != app->font_family()) {
             ImGui_ImplDX11_InvalidateDeviceObjects();
             loaded_font_size = app->font_size();
-            load_fonts(g_scale * (loaded_font_size / anvil::ui::kBodyPx));
+            loaded_family = app->font_family();
+            load_fonts(g_scale * (loaded_font_size / anvil::ui::kBodyPx), *loaded_family);
             g_fonts_dirty = false;
         }
 

@@ -2230,7 +2230,18 @@ std::string ManagerApp::make_problem_report() const {
 }
 
 void ManagerApp::draw_about_tab() {
-    ::anvil::ui::section(tr("Font size"));
+    ::anvil::ui::section(tr("Appearance"));
+    const ManagerFont* family = settings_.font;
+    ImGui::TextUnformatted(tr("Font"));
+    ImGui::SetNextItemWidth(11.0f * ImGui::GetFontSize());
+    if (ImGui::BeginCombo("##font-family", family->name)) {
+        for (const auto& font : manager_fonts) {
+            if (ImGui::Selectable(font.name, family == &font)) family = &font;
+            if (family == &font) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::TextUnformatted(tr("Font size"));
     int size = settings_.font_size;
     ImGui::SetNextItemWidth(6.0f * ImGui::GetFontSize());
     const std::string preview = std::to_string(size) + " px";
@@ -2246,7 +2257,8 @@ void ManagerApp::draw_about_tab() {
     ImGui::BeginDisabled(size == ManagerSettings::default_font_size);
     if (ImGui::Button(tr("Reset"))) size = ManagerSettings::default_font_size;
     ImGui::EndDisabled();
-    if (!screenshot_ && size != settings_.font_size) {
+    if (!screenshot_ && (size != settings_.font_size || family != settings_.font)) {
+        settings_.font = family;
         settings_.font_size = size;
         std::string error;
         save_manager_settings(settings_, error);

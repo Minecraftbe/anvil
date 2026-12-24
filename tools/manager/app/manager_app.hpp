@@ -101,6 +101,7 @@ public:
     // main loop too while the window is hidden or minimized and draw() does not run.
     void show_work();
     int font_size() const { return settings_.font_size; }
+    const ManagerFont* font_family() const { return settings_.font; }
     // A file dropped on the window: a plugin zip.
     void dropped(const std::filesystem::path& file);
     bool should_close() const { return close_; }

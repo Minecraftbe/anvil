@@ -22,6 +22,18 @@ std::filesystem::path own_exe_path();
 // The Anvil package linked into AnvilManager.exe (resource ANVIL_PACKAGE).
 std::optional<Package> load_embedded_package(std::string& error);
 
+struct ManagerFont {
+    const char* name;
+    const wchar_t* regular;
+    const wchar_t* bold;
+};
+inline constexpr ManagerFont manager_fonts[] = {
+    {"Segoe UI", L"segoeui.ttf", L"seguisb.ttf"},
+    {"Arial", L"arial.ttf", L"arialbd.ttf"},
+    {"Tahoma", L"tahoma.ttf", L"tahomabd.ttf"},
+    {"Verdana", L"verdana.ttf", L"verdanab.ttf"},
+};
+
 // The Manager's own settings, per Windows user: %LOCALAPPDATA%\Anvil\manager.toml.
 struct ManagerSettings {
     std::filesystem::path game_folder;  // the folder the player chose last
@@ -40,6 +52,7 @@ struct ManagerSettings {
     std::string update_not_now;
     static constexpr int default_font_size = 19, min_font_size = 16, max_font_size = 24;
     int font_size = default_font_size;  // Manager body text before Windows DPI scaling
+    const ManagerFont* font = &manager_fonts[0];
 };
 ManagerSettings load_manager_settings();
 bool save_manager_settings(const ManagerSettings& settings, std::string& error);
