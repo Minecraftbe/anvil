@@ -100,6 +100,7 @@ public:
     // The running work in the window's title and on its taskbar button. draw() calls it, and the
     // main loop too while the window is hidden or minimized and draw() does not run.
     void show_work();
+    int font_size() const { return settings_.font_size; }
     // A file dropped on the window: a plugin zip.
     void dropped(const std::filesystem::path& file);
     bool should_close() const { return close_; }

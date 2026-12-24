@@ -38,6 +38,8 @@ struct ManagerSettings {
     // (Forge 2 §6.4): Overview offers it as a row of "Needs a look" until another
     // Manager carries another version. "" for none.
     std::string update_not_now;
+    static constexpr int default_font_size = 19, min_font_size = 16, max_font_size = 24;
+    int font_size = default_font_size;  // Manager body text before Windows DPI scaling
 };
 ManagerSettings load_manager_settings();
 bool save_manager_settings(const ManagerSettings& settings, std::string& error);

@@ -2230,6 +2230,29 @@ std::string ManagerApp::make_problem_report() const {
 }
 
 void ManagerApp::draw_about_tab() {
+    ::anvil::ui::section(tr("Font size"));
+    int size = settings_.font_size;
+    ImGui::SetNextItemWidth(6.0f * ImGui::GetFontSize());
+    const std::string preview = std::to_string(size) + " px";
+    if (ImGui::BeginCombo("##font-size", preview.c_str())) {
+        for (int n = ManagerSettings::min_font_size; n <= ManagerSettings::max_font_size; ++n) {
+            const std::string label = std::to_string(n) + " px";
+            if (ImGui::Selectable(label.c_str(), n == size)) size = n;
+            if (n == size) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(size == ManagerSettings::default_font_size);
+    if (ImGui::Button(tr("Reset"))) size = ManagerSettings::default_font_size;
+    ImGui::EndDisabled();
+    if (!screenshot_ && size != settings_.font_size) {
+        settings_.font_size = size;
+        std::string error;
+        save_manager_settings(settings_, error);
+    }
+    ImGui::Spacing();
+    ::anvil::ui::section(tr("About"));
     wrapped(trf("Anvil Manager {0} installs Anvil {1}, the native plugin loader for Europa Universalis IV 1.37.5, and "
                 "manages its plugins.",
                 {ANVIL_VERSION, package_->version}));

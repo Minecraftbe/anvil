@@ -115,6 +115,8 @@ ManagerSettings load_manager_settings() {
         settings.asked_releases = table["asked_releases"].value_or(false);
         settings.benchmark_first_arm = table["benchmark_first_arm"].value_or(std::string());
         settings.update_not_now = table["update_not_now"].value_or(std::string());
+        const int size = table["font_size"].value_or(ManagerSettings::default_font_size);
+        if (size >= ManagerSettings::min_font_size && size <= ManagerSettings::max_font_size) settings.font_size = size;
     } catch (const toml::parse_error&) {
         // A broken file gives the defaults; the next save writes a good one.
     }
@@ -136,6 +138,7 @@ bool save_manager_settings(const ManagerSettings& settings, std::string& error) 
     }
     toml::table table;
     table.insert("game_folder", utf8(settings.game_folder));
+    table.insert("font_size", settings.font_size);
     if (!settings.updates.empty()) table.insert("updates", settings.updates);
     table.insert("check_releases", settings.check_releases);
     table.insert("asked_releases", settings.asked_releases);

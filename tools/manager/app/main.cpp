@@ -502,7 +502,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     window_class.hInstance = instance;
     window_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     // No white flash before the first frame and while resizing.
-    window_class.hbrBackground = CreateSolidBrush(RGB(0x12, 0x11, 0x10));
+    window_class.hbrBackground = CreateSolidBrush(RGB(0x14, 0x12, 0x18));
     // The icon of the title bar, the taskbar and Alt+Tab.
     window_class.hIcon = static_cast<HICON>(LoadImageW(instance, L"ANVIL_ICON", IMAGE_ICON, 0, 0, LR_DEFAULTSIZE));
     window_class.hIconSm = static_cast<HICON>(LoadImageW(instance, L"ANVIL_ICON", IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
@@ -555,6 +555,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     auto app = std::make_unique<ManagerApp>(window, std::move(package), package_error, game, screenshot,
                                             shot ? ManagerApp::Relaunched{} : relaunched);
     g_app = app.get();
+    int loaded_font_size = 0;
 
     // The screenshot mode: the tabs to draw, each given frames to settle after
     // the folder is read; 60 s at most for the whole.
@@ -598,9 +599,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             graphics.resize_width = graphics.resize_height = 0;
             graphics.create_target();
         }
-        if (g_fonts_dirty || g_fonts_language != anvil::i18n::language()) {
+        if (g_fonts_dirty || g_fonts_language != anvil::i18n::language() || loaded_font_size != app->font_size()) {
             ImGui_ImplDX11_InvalidateDeviceObjects();
-            load_fonts(g_scale);
+            loaded_font_size = app->font_size();
+            load_fonts(g_scale * (loaded_font_size / anvil::ui::kBodyPx));
             g_fonts_dirty = false;
         }
 

@@ -15,12 +15,12 @@ namespace {
 // DWMWINDOWATTRIBUTE values, named here so the build does not need a newer SDK.
 constexpr DWORD kDarkMode = 20, kCorners = 33, kBorderColor = 34, kCaptionColor = 35, kTextColor = 36;
 
-// Forge 2's colours as COLORREF (src/ui/imgui_colors.hpp).
-constexpr COLORREF kBg0 = RGB(0x0b, 0x0a, 0x09);
-constexpr COLORREF kText = RGB(0xec, 0xe8, 0xe1);
-constexpr COLORREF kTextDim = RGB(0xa1, 0x9b, 0x92);
-constexpr COLORREF kBorder = RGB(0x62, 0x5c, 0x54);
-constexpr COLORREF kLine = RGB(0x3d, 0x38, 0x33);
+// Shared UI colours as COLORREF (src/ui/imgui_colors.hpp).
+constexpr COLORREF kBg0 = RGB(0x0f, 0x0d, 0x13);
+constexpr COLORREF kText = RGB(0xe6, 0xe0, 0xe9);
+constexpr COLORREF kTextDim = RGB(0xbb, 0xb5, 0xc2);
+constexpr COLORREF kBorder = RGB(0x70, 0x6b, 0x79);
+constexpr COLORREF kLine = RGB(0x49, 0x45, 0x4f);
 
 // The taskbar's interface, made on first use and kept for the process.
 ITaskbarList3* taskbar() {

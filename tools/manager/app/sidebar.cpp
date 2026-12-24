@@ -93,12 +93,22 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
     ImGui::PushID(entry.id);
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const float w = ImGui::GetContentRegionAvail().x;
+    // Keep the full row hit target and keyboard focus ring around the inset pill.
+    ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32_TRANSPARENT);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32_TRANSPARENT);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, IM_COL32_TRANSPARENT);
     const bool clicked = ImGui::Selectable("##nav", selected, ImGuiSelectableFlags_None, ImVec2(w, h));
+    ImGui::PopStyleColor(3);
     const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const char* label = i18n::tr(entry.id);
-    if (selected) draw->AddRectFilled(at, ImVec2(at.x + std::round(3 * px), at.y + h), ImGui::GetColorU32(kEmber));
-    const ImU32 icon_color = ImGui::GetColorU32(selected || hovered ? kText : kTextWeak);
+    if (selected || hovered) {
+        const float inset = std::round(6 * px);
+        const ImVec4 fill = selected ? with_alpha(kEmber, hovered ? 0.25f : 0.18f) : kRaised;
+        draw->AddRectFilled(ImVec2(at.x + inset, at.y), ImVec2(at.x + w - inset, at.y + h),
+                            ImGui::GetColorU32(fill), h * 0.5f);
+    }
+    const ImU32 icon_color = ImGui::GetColorU32(selected ? kEmber : hovered ? kText : kTextWeak);
     const ImVec4 count_color = entry.warn ? (entry.bad ? kBad : kWarn) : kInfo;
     const Glyph warn_glyph = entry.bad ? Glyph::Harmful : Glyph::Attention;
     if (rail) {
@@ -142,7 +152,7 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
         const float x = at.x + pad + size + std::round(10 * px);
         const ImVec4 clip(x, at.y, right, at.y + h);
         draw->AddText(nullptr, 0.0f, ImVec2(x, at.y + (h - ImGui::GetTextLineHeight()) * 0.5f),
-                      ImGui::GetColorU32(kText), label, nullptr, 0.0f, &clip);
+                      ImGui::GetColorU32(selected ? kTonal : kText), label, nullptr, 0.0f, &clip);
         if (hovered && !entry.tip.empty()) ImGui::SetTooltip("%s", entry.tip.c_str());
     }
     ImGui::PopID();
