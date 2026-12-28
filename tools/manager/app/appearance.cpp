@@ -48,17 +48,40 @@ void draw_tick(ImVec2 center, float r, ImU32 ink) {
 // Draw the same layout in both palettes so the split preview shows the system option.
 void miniature(ImVec2 at, float w, float h, const mui::Accent& accent, bool light) {
     auto* draw = ImGui::GetWindowDrawList();
-    const auto block = [&](float x, float y, float width, float height, int color) {
-        draw->AddRectFilled({at.x + w * x, at.y + h * y}, {at.x + w * (x + width), at.y + h * (y + height)},
-                            ImGui::GetColorU32(mui::rgb(color)), h * 0.1f);
+    const auto point = [&](float x, float y) { return ImVec2(at.x + x * w, at.y + y * h); };
+    const auto ink = [](int hex) { return ImGui::GetColorU32(mui::rgb(hex)); };
+    const auto block = [&](float x, float y, float width, float height, ImU32 color, float radius = 0.05f) {
+        draw->AddRectFilled(point(x, y), point(x + width, y + height), color, radius * h);
     };
-    block(0, 0, 1, 1, light ? 0xeeeaf4 : 0x17151c);
-    block(0.05f, 0.12f, 0.25f, 0.16f, accent.primary);
-    for (int i = 0; i < 3; ++i) block(0.07f, 0.40f + i * 0.18f, 0.19f, 0.05f, light ? 0xbab4c4 : 0x645f70);
-    block(0.35f, 0.12f, 0.60f, 0.76f, light ? 0xffffff : 0x302d38);
-    block(0.41f, 0.25f, 0.28f, 0.075f, light ? 0x393443 : 0xe7e1eb);
-    block(0.41f, 0.43f, 0.47f, 0.055f, light ? 0xc4becb : 0x767180);
-    block(0.41f, 0.61f, 0.22f, 0.15f, accent.primary);
+    const auto primary = ink(accent.primary);
+    const auto surface = ink(light ? 0xffffff : 0x25242b);
+    const auto line = ink(light ? 0xb7bbc1 : 0x716d7d);
+    const auto tinted = ImGui::GetColorU32(mui::rgb(accent.primary, 0.13f));
+    block(0, 0, 1, 1, ink(light ? 0xffffff : 0x121116), 0.11f);
+    block(0, 0, 1, 1, tinted, 0.11f);
+    block(0.035f, 0.11f, 0.215f, 0.13f, primary, 0.07f);
+    block(0.035f, 0.33f, 0.215f, 0.13f, ink(accent.checked), 0.07f);
+    for (int i = 0; i < 4; ++i) {
+        const float y = 0.395f + 0.145f * i;
+        const auto color = i == 0 ? primary : line;
+        draw->AddCircleFilled(point(0.07f, y), h * 0.025f, color);
+        block(0.10f, y - 0.014f, 0.11f, 0.028f, color);
+    }
+    block(0.285f, 0.06f, 0.68f, 0.88f, surface, 0.10f);
+    block(0.32f, 0.13f, 0.61f, 0.36f, ink(accent.checked), 0.08f);
+    block(0.36f, 0.23f, 0.20f, 0.052f, ink(accent.tonal));
+    block(0.36f, 0.34f, 0.29f, 0.03f, primary);
+    draw->AddCircleFilled(point(0.78f, 0.29f), h * 0.075f, ink(0xfff1c2));
+    if (!light) draw->AddCircleFilled(point(0.77f, 0.27f), h * 0.065f, ink(accent.checked));
+    draw->AddTriangleFilled(point(0.67f, 0.49f), point(0.75f, 0.34f), point(0.83f, 0.49f), primary);
+    draw->AddTriangleFilled(point(0.735f, 0.49f), point(0.83f, 0.265f), point(0.90f, 0.49f), ink(accent.tonal));
+    block(0.32f, 0.56f, 0.30f, 0.04f, ink(light ? 0x48434e : 0xe6e0e9));
+    for (int i = 0; i < 3; ++i) {
+        const float x = 0.32f + i * 0.21f;
+        block(x, 0.655f, 0.19f, 0.21f, tinted);
+        draw->AddCircleFilled(point(x + 0.04f, 0.72f), h * 0.028f, primary);
+        block(x + 0.026f, 0.78f, 0.13f, 0.024f, line);
+    }
 }
 
 void theme_picker(std::string& theme, const AccentOption& accent) {
@@ -66,22 +89,25 @@ void theme_picker(std::string& theme, const AccentOption& accent) {
     constexpr Mode modes[] = {{"light", N_("Light")}, {"dark", N_("Dark")}, {"system", N_("System")}};
     const float em = ImGui::GetFontSize();
     const float width = ImGui::GetContentRegionAvail().x;
-    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const float gap = std::round(mui::px(12));
     const float tile = std::floor((width - 2 * gap) / 3);
     float need = 5.0f * em;
     for (const auto& mode : modes) need = std::max(need, ImGui::CalcTextSize(tr(mode.label)).x + 2.2f * em);
     const bool stack = tile < need;
     const float w = stack ? width : tile;
-    const float h = stack ? 0.0f : std::min(w * 0.46f, 5.25f * em);
+    const float h = stack ? 0.0f : std::min(w * 0.54f, 5.6f * em);
     for (const auto& mode : modes) {
-        if (!stack && &mode != modes) ImGui::SameLine();
+        if (!stack && &mode != modes) ImGui::SameLine(0, gap);
         if (ImGui::InvisibleButton(mode.id, {w, h + 2.25f * em}, ImGuiButtonFlags_EnableNav)) theme = mode.id;
         const bool active = theme == mode.id;
         const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
         auto* draw = ImGui::GetWindowDrawList();
-        const float radius = em * 0.76f;
-        draw->AddRectFilled(a, b, ImGui::GetColorU32(active ? mui::kTint : ImGui::IsItemHovered() ? mui::kFrame : mui::kRaised), radius);
-        if (active) draw->AddRect(a, b, ImGui::GetColorU32(mui::kEmber), radius, mui::px(2));
+        const float radius = em * 0.90f;
+        draw->AddRectFilled(a, b, ImGui::GetColorU32(active ? mui::kSecondaryContainer : mui::kRaised), radius);
+        if (ImGui::IsItemHovered() || ImGui::IsItemActive()) {
+            draw->AddRectFilled(a, b, ImGui::GetColorU32(mui::with_alpha(mui::kText, ImGui::IsItemActive() ? 0.12f : 0.06f)), radius);
+        }
+        if (active || ImGui::IsItemFocused()) draw->AddRect(a, b, ImGui::GetColorU32(mui::kEmber), radius, mui::px(2));
         if (!stack) {
             const ImVec2 p(a.x + em * 0.5f, a.y + em * 0.5f);
             const bool split = std::string_view(mode.id) == "system";
@@ -96,37 +122,51 @@ void theme_picker(std::string& theme, const AccentOption& accent) {
         const float y = b.y - 1.12f * em;
         draw->AddText({std::round(a.x + 0.7f * em), std::round(y - em * 0.5f)},
                       ImGui::GetColorU32(active ? mui::kTonal : mui::kText), tr(mode.label));
-        if (active) draw_tick({b.x - em, y}, em * 0.38f, ImGui::GetColorU32(mui::kEmber));
+        if (active) {
+            draw->AddCircleFilled({b.x - 1.15f * em, y}, em * 0.56f, ImGui::GetColorU32(mui::kEmber));
+            draw_tick({b.x - 1.15f * em, y}, em * 0.30f, ImGui::GetColorU32(mui::kOnEmber));
+        }
     }
 }
 
 const AccentOption* accent_picker(const AccentOption* selected, bool light) {
     const float em = ImGui::GetFontSize();
-    const float gap = ImGui::GetStyle().ItemSpacing.x;
     const float available = ImGui::GetContentRegionAvail().x;
-    const float step = std::max(1.0f, std::min(2.6f * em, std::floor((available - 5 * gap) / 6)));
+    const float gap = std::round(mui::px(8));
+    float need = 4.0f * em;
+    for (const auto& option : accents) need = std::max(need, ImGui::CalcTextSize(tr(option.label)).x + em);
+    // Six swatches always fill complete rows, including at the largest type size.
+    const float capacity = (available + gap) / (need + gap);
+    const int count = capacity >= 6 ? 6 : capacity >= 3 ? 3 : capacity >= 2 ? 2 : 1;
+    const float width = std::floor((available + gap) / static_cast<float>(count)) - gap;
+    const float radius = std::round(1.08f * em);
+    int col = 0;
     for (const auto& option : accents) {
-        if (&option != accents) ImGui::SameLine();
-        if (ImGui::InvisibleButton(option.id, {step, step}, ImGuiButtonFlags_EnableNav)) selected = &option;
+        if (col > 0) ImGui::SameLine(0, gap);
+        col = (col + 1) % count;
+        if (ImGui::InvisibleButton(option.id, {width, em * 4.5f}, ImGuiButtonFlags_EnableNav)) selected = &option;
+        const bool active = &option == selected;
+        const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        const ImVec2 center(std::round((a.x + b.x) * 0.5f), a.y + 1.6f * em);
         const auto& colors = light ? option.light : option.colors;
-        const auto at = ImGui::GetItemRectMin();
-        const ImVec2 center(at.x + step * 0.5f, at.y + step * 0.5f);
-        const auto fill = ImGui::GetColorU32(mui::rgb(colors.primary));
+        const auto primary = ImGui::GetColorU32(mui::rgb(colors.primary));
         auto* draw = ImGui::GetWindowDrawList();
-        draw->AddCircleFilled(center, step * 0.36f, fill);
-        if (&option == selected) {
-            draw->AddCircle(center, step * 0.46f, fill, 0, mui::px(2));
-            draw_tick(center, step * 0.17f, ImGui::GetColorU32(mui::rgb(colors.ink)));
-        } else if (ImGui::IsItemHovered()) {
-            draw->AddCircle(center, step * 0.46f, fill);
+        if (active || ImGui::IsItemHovered() || ImGui::IsItemFocused()) {
+            draw->AddRectFilled(a, b, ImGui::GetColorU32(mui::rgb(colors.primary, active ? 0.13f : 0.08f)), em * 0.9f);
         }
-        if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) ImGui::SetTooltip("%s", tr(option.label));
+        // Each swatch shows the primary and its container, like the sidebar and the page.
+        draw->AddCircleFilled(center, radius, primary);
+        draw->PathArcTo(center, radius, 0.0f, 3.14159265f);
+        draw->PathFillConvex(ImGui::GetColorU32(mui::rgb(colors.checked)));
+        if (active) {
+            draw->AddCircle(center, radius + mui::px(3), primary, 0, mui::px(2));
+            draw->AddCircleFilled(center, radius * 0.60f, primary);
+            draw_tick(center, radius * 0.34f, ImGui::GetColorU32(mui::rgb(colors.ink)));
+        }
+        const char* label = tr(option.label);
+        const float x = std::round(center.x - ImGui::CalcTextSize(label).x * 0.5f);
+        draw->AddText({x, std::round(b.y - 1.38f * em)}, ImGui::GetColorU32(active ? mui::kTonal : mui::kTextWeak), label);
     }
-    if (available > 6 * (step + gap) + ImGui::CalcTextSize(tr(selected->label)).x) {
-        ImGui::SameLine();
-        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::round((step - em) * 0.5f));
-    }
-    weak(tr(selected->label));
     return selected;
 }
 }  // namespace
@@ -153,7 +193,6 @@ void ManagerApp::draw_appearance() {
     mui::begin_card("type");
     mui::heading(tr("Typography"));
     const ManagerFont* family = settings_.font;
-    ImGui::Spacing();
     const float em = ImGui::GetFontSize();
     const float reset_width = mui::button_width(tr("Reset"));
     struct Weight { int value; const char* label; };
@@ -167,11 +206,27 @@ void ManagerApp::draw_appearance() {
         weight_width = std::max(weight_width, mui::button_width(label) + ImGui::GetFrameHeight());
     }
     const float available = ImGui::GetContentRegionAvail().x;
-    const bool wide = available > 31 * em + weight_width + reset_width;
-    if (wide) ImGui::BeginGroup();
-    mui::strong(tr("Font"));
-    const float font_width = std::min(ImGui::GetContentRegionAvail().x, 21.0f * ImGui::GetFontSize());
-    ImGui::SetNextItemWidth(font_width);
+    const float size_width = std::max(6.0f * em, ImGui::CalcTextSize(tr("Font size")).x);
+    const float size_group = size_width + ImGui::GetStyle().ItemSpacing.x + reset_width;
+    const bool wide = available >= 15 * em + weight_width + size_group;
+    // Table cells share a baseline even when the font name and the label use different faces.
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(std::round(em * 0.45f), std::round(mui::px(3))));
+    const bool table = wide && ImGui::BeginTable("font-fields", 3, ImGuiTableFlags_NoSavedSettings | ImGuiTableFlags_NoPadOuterX);
+    if (table) {
+        ImGui::TableSetupColumn("family", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("weight", ImGuiTableColumnFlags_WidthFixed, weight_width);
+        ImGui::TableSetupColumn("size", ImGuiTableColumnFlags_WidthFixed, size_group);
+        ImGui::TableNextColumn();
+        mui::strong(tr("Font"));
+        ImGui::TableNextColumn();
+        mui::strong(tr("Font weight"));
+        ImGui::TableNextColumn();
+        mui::strong(tr("Font size"));
+        ImGui::TableNextColumn();
+    } else {
+        mui::strong(tr("Font"));
+    }
+    ImGui::SetNextItemWidth(-1.0f);
     if (ImGui::BeginCombo("##font-family", family->name.c_str(), ImGuiComboFlags_HeightLarge)) {
         static ImGuiTextFilter search;
         if (ImGui::IsWindowAppearing()) {
@@ -200,13 +255,9 @@ void ManagerApp::draw_appearance() {
         ImGui::EndChild();
         ImGui::EndCombo();
     }
-    if (wide) {
-        ImGui::EndGroup();
-        ImGui::SameLine(0, em);
-        ImGui::BeginGroup();
-    }
-    mui::strong(tr("Font weight"));
-    ImGui::SetNextItemWidth(std::min(available, weight_width));
+    if (table) ImGui::TableNextColumn();
+    else mui::strong(tr("Font weight"));
+    ImGui::SetNextItemWidth(-1.0f);
     if (ImGui::BeginCombo("##font-weight", current)) {
         for (const auto& option : weights) {
             if (ImGui::Selectable(tr(option.label), weight == option.value)) weight = option.value;
@@ -214,14 +265,11 @@ void ManagerApp::draw_appearance() {
         }
         ImGui::EndCombo();
     }
-    if (wide) {
-        ImGui::EndGroup();
-        ImGui::SameLine(0, em);
-        ImGui::BeginGroup();
-    }
-    mui::strong(tr("Font size"));
+    if (table) ImGui::TableNextColumn();
+    else mui::strong(tr("Font size"));
     int size = settings_.font_size;
-    ImGui::SetNextItemWidth(6.0f * ImGui::GetFontSize());
+    const bool alongside = available >= size_group;
+    ImGui::SetNextItemWidth(alongside ? -reset_width - ImGui::GetStyle().ItemSpacing.x : -1.0f);
     const std::string preview = std::to_string(size) + " px";
     if (ImGui::BeginCombo("##font-size", preview.c_str())) {
         for (int n = ManagerSettings::min_font_size; n <= ManagerSettings::max_font_size; ++n) {
@@ -231,21 +279,34 @@ void ManagerApp::draw_appearance() {
         }
         ImGui::EndCombo();
     }
-    ImGui::SameLine();
+    if (alongside) ImGui::SameLine();
     ImGui::BeginDisabled(size == ManagerSettings::default_font_size);
     if (ImGui::Button(tr("Reset"))) size = ManagerSettings::default_font_size;
     ImGui::EndDisabled();
-    if (wide) ImGui::EndGroup();
+    if (table) ImGui::EndTable();
+    ImGui::PopStyleVar();
     ImGui::Spacing();
     ImGui::Separator();
-    ImGui::Spacing();
-    ImGui::PushStyleColor(ImGuiCol_Text, mui::kEmber);
+    const float sample = std::round(4 * em);
+    if (available >= 21 * em) {
+        const auto at = ImGui::GetCursorScreenPos();
+        auto* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(at, {at.x + sample, at.y + sample}, ImGui::GetColorU32(mui::kSecondaryContainer), em);
+        ImGui::PushFont(nullptr, std::round(2.0f * em));
+        const auto bounds = ImGui::CalcTextSize("Aa");
+        draw->AddText({at.x + std::round((sample - bounds.x) * 0.5f), at.y + std::round((sample - bounds.y) * 0.5f)},
+                      ImGui::GetColorU32(mui::kTonal), "Aa");
+        ImGui::PopFont();
+        ImGui::Dummy({sample, sample});
+        ImGui::SameLine(0, em);
+    }
+    ImGui::BeginGroup();
     mui::heading("Anvil Manager");
-    ImGui::PopStyleColor();
     ui::wrapped(tr("Unofficial community project, not affiliated with Paradox Interactive. MIT License."));
     mui::begin_meta();
     weak("Aa Bb Cc   0123456789   1.37.5");
     mui::end_meta();
+    ImGui::EndGroup();
     mui::end_card();
     if (!screenshot_ && (weight != settings_.font_weight || size != settings_.font_size || family != settings_.font ||
                          settings_.accent != accent->id || settings_.theme != theme)) {
