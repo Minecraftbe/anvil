@@ -1,6 +1,7 @@
 #include "manager_app.hpp"
 #include "i18n/translate.hpp"
 #include "ui.hpp"
+#include "material.hpp"
 #include "window_chrome.hpp"
 
 #include <algorithm>
@@ -39,49 +40,46 @@ const AccentOption& accent_for(std::string_view id) {
     return accents[0];
 }
 
-void draw_tick(ImVec2 center, float r, ImU32 ink) {
-    const ImVec2 points[] = {{center.x - r, center.y}, {center.x - 0.3f * r, center.y + 0.65f * r},
-                             {center.x + r, center.y - 0.7f * r}};
-    ImGui::GetWindowDrawList()->AddPolyline(points, 3, ink, std::max(1.5f, r * 0.33f));
-}
-
-// Draw the same layout in both palettes so the split preview shows the system option.
-void miniature(ImVec2 at, float w, float h, const mui::Accent& accent, bool light) {
-    auto* draw = ImGui::GetWindowDrawList();
-    const auto point = [&](float x, float y) { return ImVec2(at.x + x * w, at.y + y * h); };
-    const auto ink = [](int hex) { return ImGui::GetColorU32(mui::rgb(hex)); };
-    const auto block = [&](float x, float y, float width, float height, ImU32 color, float radius = 0.05f) {
-        draw->AddRectFilled(point(x, y), point(x + width, y + height), color, radius * h);
+// A landscape swatch uses the same palette as the page. Draw both halves
+// through the same coordinates for the system theme's day/night split.
+void miniature(ImVec2 a, float w, float h, const mui::Accent& accent, bool light) {
+    auto& draw = *ImGui::GetWindowDrawList();
+    const auto p = [&](float x, float y) { return ImVec2(a.x + x * w, a.y + y * h); };
+    const auto base = mui::rgb(accent.checked);
+    const auto end = mui::rgb(light ? accent.primary : 0x141318);
+    const auto tint = [&](float t) { return ImGui::GetColorU32(mui::blend(base, end, t)); };
+    const float r = std::min(h * 0.18f, mui::px(16));
+    draw.AddRectFilled(a, p(1, 1), tint(0), r);
+    auto sky = ImGui::GetColorU32(mui::rgb(0xfff0b2));
+    const float size = h * 0.21f;
+    draw.AddCircleFilled(p(0.66f, 0.37f), size, sky);
+    if (light) {
+        const auto cloud = ImGui::GetColorU32(mui::rgb(0xffffff, 0.7f));
+        draw.AddRectFilled(p(0.18f, 0.29f), p(0.41f, 0.35f), cloud, r);
+        draw.AddRectFilled(p(0.23f, 0.23f), p(0.33f, 0.32f), cloud, r);
+        draw.AddRectFilled(p(0.69f, 0.42f), p(0.89f, 0.47f), cloud, r);
+    } else {
+        draw.AddCircleFilled({a.x + w * 0.66f - size * 0.38f, a.y + h * 0.31f}, size * 0.87f, tint(0));
+        for (const ImVec2 star : {p(0.19f, 0.30f), p(0.34f, 0.18f), p(0.47f, 0.35f), p(0.82f, 0.22f), p(0.9f, 0.34f)}) {
+            draw.AddCircleFilled(star, h * 0.018f, sky);
+        }
+    }
+    // Three ridges meet the two lower corners of the swatch.
+    const auto finish = [&](ImU32 fill) {
+        draw.PathArcTo({a.x + w - r, a.y + h - r}, r, 0, 1.57079633f);
+        draw.PathArcTo({a.x + r, a.y + h - r}, r, 1.57079633f, 3.14159265f);
+        draw.PathFillConcave(fill);
     };
-    const auto primary = ink(accent.primary);
-    const auto surface = ink(light ? 0xffffff : 0x25242b);
-    const auto line = ink(light ? 0xb7bbc1 : 0x716d7d);
-    const auto tinted = ImGui::GetColorU32(mui::rgb(accent.primary, 0.13f));
-    block(0, 0, 1, 1, ink(light ? 0xffffff : 0x121116), 0.11f);
-    block(0, 0, 1, 1, tinted, 0.11f);
-    block(0.035f, 0.11f, 0.215f, 0.13f, primary, 0.07f);
-    block(0.035f, 0.33f, 0.215f, 0.13f, ink(accent.checked), 0.07f);
-    for (int i = 0; i < 4; ++i) {
-        const float y = 0.395f + 0.145f * i;
-        const auto color = i == 0 ? primary : line;
-        draw->AddCircleFilled(point(0.07f, y), h * 0.025f, color);
-        block(0.10f, y - 0.014f, 0.11f, 0.028f, color);
-    }
-    block(0.285f, 0.06f, 0.68f, 0.88f, surface, 0.10f);
-    block(0.32f, 0.13f, 0.61f, 0.36f, ink(accent.checked), 0.08f);
-    block(0.36f, 0.23f, 0.20f, 0.052f, ink(accent.tonal));
-    block(0.36f, 0.34f, 0.29f, 0.03f, primary);
-    draw->AddCircleFilled(point(0.78f, 0.29f), h * 0.075f, ink(0xfff1c2));
-    if (!light) draw->AddCircleFilled(point(0.77f, 0.27f), h * 0.065f, ink(accent.checked));
-    draw->AddTriangleFilled(point(0.67f, 0.49f), point(0.75f, 0.34f), point(0.83f, 0.49f), primary);
-    draw->AddTriangleFilled(point(0.735f, 0.49f), point(0.83f, 0.265f), point(0.90f, 0.49f), ink(accent.tonal));
-    block(0.32f, 0.56f, 0.30f, 0.04f, ink(light ? 0x48434e : 0xe6e0e9));
-    for (int i = 0; i < 3; ++i) {
-        const float x = 0.32f + i * 0.21f;
-        block(x, 0.655f, 0.19f, 0.21f, tinted);
-        draw->AddCircleFilled(point(x + 0.04f, 0.72f), h * 0.028f, primary);
-        block(x + 0.026f, 0.78f, 0.13f, 0.024f, line);
-    }
+    draw.PathLineTo(p(0, 0.62f));
+    draw.PathBezierCubicCurveTo(p(0.15f, 0.87f), p(0.3f, 0.44f), p(0.48f, 0.56f));
+    draw.PathBezierCubicCurveTo(p(0.73f, 0.74f), p(0.76f, 0.38f), p(1, 0.50f));
+    finish(tint(0.27f));
+    draw.PathLineTo(p(0, 0.53f));
+    draw.PathBezierCubicCurveTo(p(0.31f, 0.36f), p(0.39f, 1.04f), p(1, 0.60f));
+    finish(tint(0.55f));
+    draw.PathLineTo(p(0, 0.78f));
+    draw.PathBezierCubicCurveTo(p(0.50f, 1.12f), p(0.54f, 0.58f), p(1, 0.68f));
+    finish(tint(0.88f));
 }
 
 void theme_picker(std::string& theme, const AccentOption& accent) {
@@ -95,27 +93,33 @@ void theme_picker(std::string& theme, const AccentOption& accent) {
     for (const auto& mode : modes) need = std::max(need, ImGui::CalcTextSize(tr(mode.label)).x + 2.2f * em);
     const bool stack = tile < need;
     const float w = stack ? width : tile;
-    const float h = stack ? 0.0f : std::min(w * 0.54f, 5.6f * em);
+    const float h = stack ? 0.0f : std::min(w * 0.49f, 5.0f * em);
     for (const auto& mode : modes) {
         if (!stack && &mode != modes) ImGui::SameLine(0, gap);
-        if (ImGui::InvisibleButton(mode.id, {w, h + 2.25f * em}, ImGuiButtonFlags_EnableNav)) theme = mode.id;
+        if (material::target(mode.id, {w, h + 2.25f * em})) theme = mode.id;
         const bool active = theme == mode.id;
         const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
         auto* draw = ImGui::GetWindowDrawList();
-        const float radius = em * 0.90f;
-        draw->AddRectFilled(a, b, ImGui::GetColorU32(active ? mui::kSecondaryContainer : mui::kRaised), radius);
-        if (ImGui::IsItemHovered() || ImGui::IsItemActive()) {
-            draw->AddRectFilled(a, b, ImGui::GetColorU32(mui::with_alpha(mui::kText, ImGui::IsItemActive() ? 0.12f : 0.06f)), radius);
+        const auto state = material::interaction();
+        const float radius = std::round(mui::px(20 - 5 * state.press));
+        const auto surface = active ? mui::kSecondaryContainer : mui::kWindow;
+        const auto fill = mui::blend(surface, mui::kEmber, 0.08f * state.hover + 0.06f * state.press);
+        draw->AddRectFilled(a, b, ImGui::GetColorU32(fill), radius);
+        if (active) draw->AddRect(a, b, ImGui::GetColorU32(mui::kEmber), radius, mui::px(2));
+        if (state.focus) {
+            const float outset = mui::px(4);
+            draw->AddRect({a.x - outset, a.y - outset}, {b.x + outset, b.y + outset}, ImGui::GetColorU32(mui::kEmber),
+                          radius + outset, mui::px(2));
         }
-        if (active || ImGui::IsItemFocused()) draw->AddRect(a, b, ImGui::GetColorU32(mui::kEmber), radius, mui::px(2));
         if (!stack) {
-            const ImVec2 p(a.x + em * 0.5f, a.y + em * 0.5f);
+            const float margin = std::round(mui::px(6));
+            const ImVec2 p(a.x + margin, a.y + margin);
             const bool split = std::string_view(mode.id) == "system";
             const bool light = std::string_view(mode.id) != "dark";
-            miniature(p, w - em, h - em * 0.45f, light ? accent.light : accent.colors, light);
+            miniature(p, w - 2 * margin, h - margin, light ? accent.light : accent.colors, light);
             if (split) {
                 draw->PushClipRect({a.x + w * 0.5f, a.y}, b, true);
-                miniature(p, w - em, h - em * 0.45f, accent.colors, false);
+                miniature(p, w - 2 * margin, h - margin, accent.colors, false);
                 draw->PopClipRect();
             }
         }
@@ -124,7 +128,7 @@ void theme_picker(std::string& theme, const AccentOption& accent) {
                       ImGui::GetColorU32(active ? mui::kTonal : mui::kText), tr(mode.label));
         if (active) {
             draw->AddCircleFilled({b.x - 1.15f * em, y}, em * 0.56f, ImGui::GetColorU32(mui::kEmber));
-            draw_tick({b.x - 1.15f * em, y}, em * 0.30f, ImGui::GetColorU32(mui::kOnEmber));
+            material::check(*draw, {b.x - 1.15f * em, y}, em * 0.30f, ImGui::GetColorU32(mui::kOnEmber));
         }
     }
 }
@@ -139,29 +143,35 @@ const AccentOption* accent_picker(const AccentOption* selected, bool light) {
     const float capacity = (available + gap) / (need + gap);
     const int count = capacity >= 6 ? 6 : capacity >= 3 ? 3 : capacity >= 2 ? 2 : 1;
     const float width = std::floor((available + gap) / static_cast<float>(count)) - gap;
-    const float radius = std::round(1.08f * em);
+    const float radius = std::round(1.10f * em);
     int col = 0;
     for (const auto& option : accents) {
         if (col > 0) ImGui::SameLine(0, gap);
         col = (col + 1) % count;
-        if (ImGui::InvisibleButton(option.id, {width, em * 4.5f}, ImGuiButtonFlags_EnableNav)) selected = &option;
+        if (material::target(option.id, {width, em * 4.5f})) selected = &option;
         const bool active = &option == selected;
         const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
         const ImVec2 center(std::round((a.x + b.x) * 0.5f), a.y + 1.6f * em);
         const auto& colors = light ? option.light : option.colors;
         const auto primary = ImGui::GetColorU32(mui::rgb(colors.primary));
         auto* draw = ImGui::GetWindowDrawList();
-        if (active || ImGui::IsItemHovered() || ImGui::IsItemFocused()) {
-            draw->AddRectFilled(a, b, ImGui::GetColorU32(mui::rgb(colors.primary, active ? 0.13f : 0.08f)), em * 0.9f);
-        }
-        // Each swatch shows the primary and its container, like the sidebar and the page.
+        const auto state = material::interaction();
+        const auto fill = mui::rgb(colors.primary, (active ? 0.105f : 0.0f) + 0.07f * state.hover + 0.06f * state.press);
+        draw->AddRectFilled(a, b, ImGui::GetColorU32(fill), em);
+        if (state.focus) draw->AddRect(a, b, primary, em, mui::px(2));
+        // The primary, its container and the paired dark/light accent.
         draw->AddCircleFilled(center, radius, primary);
-        draw->PathArcTo(center, radius, 0.0f, 3.14159265f);
+        draw->PathLineTo(center);
+        draw->PathArcTo(center, radius, 0.0f, 1.57079633f);
         draw->PathFillConvex(ImGui::GetColorU32(mui::rgb(colors.checked)));
+        draw->PathLineTo(center);
+        draw->PathArcTo(center, radius, 1.57079633f, 3.14159265f);
+        draw->PathFillConvex(ImGui::GetColorU32(mui::rgb(light ? option.colors.primary : option.light.primary)));
         if (active) {
-            draw->AddCircle(center, radius + mui::px(3), primary, 0, mui::px(2));
-            draw->AddCircleFilled(center, radius * 0.60f, primary);
-            draw_tick(center, radius * 0.34f, ImGui::GetColorU32(mui::rgb(colors.ink)));
+            draw->AddCircle(center, radius + mui::px(4), primary, 0, mui::px(2));
+            const auto mark = ImGui::GetColorU32(mui::rgb(colors.ink));
+            draw->AddCircleFilled(center, radius * 0.53f, mark);
+            material::check(*draw, center, radius * 0.29f, primary);
         }
         const char* label = tr(option.label);
         const float x = std::round(center.x - ImGui::CalcTextSize(label).x * 0.5f);
@@ -169,6 +179,53 @@ const AccentOption* accent_picker(const AccentOption* selected, bool light) {
     }
     return selected;
 }
+
+// Keep the native ImGui popup, search and navigation. The field paints a
+// floating label in the outline so long font names have their own baseline.
+bool begin_font_field(const char* id, const char* label, const char* value, ImGuiComboFlags flags = 0) {
+    const float em = ImGui::GetFontSize();
+    const float width = ImGui::CalcItemWidth();
+    const float inset = std::round(mui::px(14));
+    const auto a = ImGui::GetCursorScreenPos();
+    auto* draw = ImGui::GetWindowDrawList();
+    // Include the caption in the hit box. A popup that opens upward must
+    // clear the top half of the label as well as the field itself.
+    const float extra = std::round(mui::px(6));
+    ImGui::SetCursorScreenPos({a.x, a.y - 2 * extra});
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {inset, std::round(mui::px(16)) + extra});
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32_BLACK_TRANS);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, IM_COL32_BLACK_TRANS);
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32_BLACK_TRANS);
+    const ImVec2 b(a.x + width, a.y + ImGui::GetFrameHeight() - 2 * extra);
+    const bool open = ImGui::BeginCombo(id, nullptr, flags | ImGuiComboFlags_NoArrowButton);
+    ImGui::PopStyleColor(3);
+    ImGui::PopStyleVar(2);
+    const bool focus = open || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
+    const bool hovered = !open && ImGui::IsItemHovered();
+    const auto stroke = focus ? mui::kEmber : hovered ? mui::kText : mui::kControlOutline;
+    if (hovered) draw->AddRectFilled(a, b, ImGui::GetColorU32(mui::kWindow), mui::px(8));
+    const float y = (a.y + b.y) * 0.5f;
+    draw->AddRect(a, b, ImGui::GetColorU32(stroke), mui::px(8), mui::px(focus ? 2.0f : 1.0f));
+    const float caption = mui::meta_size();
+    auto* font = ImGui::GetFont();
+    const float title = font->CalcTextSizeA(caption, FLT_MAX, 0.0f, label).x;
+    const float x = a.x + inset;
+    draw->AddRectFilled({x - mui::px(4), a.y - mui::px(3)}, {x + title + mui::px(4), a.y + mui::px(3)},
+                        ImGui::GetColorU32(mui::kPanel));
+    draw->AddText(font, caption, {x, std::round(a.y - caption * 0.5f)},
+                  ImGui::GetColorU32(focus ? mui::kEmber : mui::kTextWeak), label);
+    const float arrow = b.x - mui::px(20);
+    const float r = mui::px(5.5f);
+    const float dy = open ? -r * 0.56f : r * 0.56f;
+    const float dx = open ? -r : r;
+    draw->AddTriangleFilled({arrow - dx, y - dy}, {arrow + dx, y - dy}, {arrow, y + dy}, ImGui::GetColorU32(mui::kTextWeak));
+    bool cut = false;
+    mui::draw_text_fit(draw, font, {x, std::round(y - em * 0.5f)}, arrow - inset, ImGui::GetColorU32(mui::kText), value, &cut);
+    if (cut && !open && (focus || ImGui::IsItemHovered())) ImGui::SetTooltip("%s", value);
+    return open;
+}
+
 }  // namespace
 
 void ManagerApp::apply_accent(bool style_reset) {
@@ -181,20 +238,18 @@ void ManagerApp::apply_accent(bool style_reset) {
 }
 
 void ManagerApp::draw_appearance() {
-    mui::begin_card("colors");
-    mui::heading(tr("Theme"));
+    ui::begin_surface("colors", tr("Theme"));
     std::string theme = settings_.theme;
     theme_picker(theme, accent_for(settings_.accent));
     ImGui::Spacing();
-    mui::strong(tr("Accent color"));
+    mui::heading(tr("Accent color"));
     const AccentOption* accent = accent_picker(&accent_for(settings_.accent), light_theme_);
     mui::end_card();
     ImGui::Spacing();
-    mui::begin_card("type");
-    mui::heading(tr("Typography"));
+    ui::begin_surface("type", tr("Typography"));
     const ManagerFont* family = settings_.font;
     const float em = ImGui::GetFontSize();
-    const float reset_width = mui::button_width(tr("Reset"));
+    const float reset_width = std::round(mui::button_width(tr("Reset")) + mui::px(10));
     struct Weight { int value; const char* label; };
     constexpr Weight weights[] = {{400, N_("Regular")}, {600, N_("Semibold")}, {700, N_("Bold")}};
     int weight = settings_.font_weight;
@@ -217,17 +272,9 @@ void ManagerApp::draw_appearance() {
         ImGui::TableSetupColumn("weight", ImGuiTableColumnFlags_WidthFixed, weight_width);
         ImGui::TableSetupColumn("size", ImGuiTableColumnFlags_WidthFixed, size_group);
         ImGui::TableNextColumn();
-        mui::strong(tr("Font"));
-        ImGui::TableNextColumn();
-        mui::strong(tr("Font weight"));
-        ImGui::TableNextColumn();
-        mui::strong(tr("Font size"));
-        ImGui::TableNextColumn();
-    } else {
-        mui::strong(tr("Font"));
     }
     ImGui::SetNextItemWidth(-1.0f);
-    if (ImGui::BeginCombo("##font-family", family->name.c_str(), ImGuiComboFlags_HeightLarge)) {
+    if (begin_font_field("##font-family", tr("Font"), family->name.c_str(), ImGuiComboFlags_HeightLarge)) {
         static ImGuiTextFilter search;
         if (ImGui::IsWindowAppearing()) {
             search.Clear();
@@ -256,9 +303,9 @@ void ManagerApp::draw_appearance() {
         ImGui::EndCombo();
     }
     if (table) ImGui::TableNextColumn();
-    else mui::strong(tr("Font weight"));
+    else ImGui::Spacing();
     ImGui::SetNextItemWidth(-1.0f);
-    if (ImGui::BeginCombo("##font-weight", current)) {
+    if (begin_font_field("##font-weight", tr("Font weight"), current)) {
         for (const auto& option : weights) {
             if (ImGui::Selectable(tr(option.label), weight == option.value)) weight = option.value;
             if (weight == option.value) ImGui::SetItemDefaultFocus();
@@ -266,12 +313,13 @@ void ManagerApp::draw_appearance() {
         ImGui::EndCombo();
     }
     if (table) ImGui::TableNextColumn();
-    else mui::strong(tr("Font size"));
+    else ImGui::Spacing();
     int size = settings_.font_size;
     const bool alongside = available >= size_group;
+    const float size_y = ImGui::GetCursorPosY();
     ImGui::SetNextItemWidth(alongside ? -reset_width - ImGui::GetStyle().ItemSpacing.x : -1.0f);
     const std::string preview = std::to_string(size) + " px";
-    if (ImGui::BeginCombo("##font-size", preview.c_str())) {
+    if (begin_font_field("##font-size", tr("Font size"), preview.c_str())) {
         for (int n = ManagerSettings::min_font_size; n <= ManagerSettings::max_font_size; ++n) {
             const std::string label = std::to_string(n) + " px";
             if (ImGui::Selectable(label.c_str(), n == size)) size = n;
@@ -279,14 +327,16 @@ void ManagerApp::draw_appearance() {
         }
         ImGui::EndCombo();
     }
-    if (alongside) ImGui::SameLine();
+    if (alongside) {
+        ImGui::SameLine();
+        ImGui::SetCursorPosY(size_y + std::round(mui::px(6)));
+    }
     ImGui::BeginDisabled(size == ManagerSettings::default_font_size);
-    if (ImGui::Button(tr("Reset"))) size = ManagerSettings::default_font_size;
+    if (mui::tonal_button(tr("Reset"), {reset_width, std::round(mui::px(40))})) size = ManagerSettings::default_font_size;
     ImGui::EndDisabled();
     if (table) ImGui::EndTable();
     ImGui::PopStyleVar();
     ImGui::Spacing();
-    ImGui::Separator();
     const float sample = std::round(4 * em);
     if (available >= 21 * em) {
         const auto at = ImGui::GetCursorScreenPos();
@@ -302,9 +352,9 @@ void ManagerApp::draw_appearance() {
     }
     ImGui::BeginGroup();
     mui::heading("Anvil Manager");
-    ui::wrapped(tr("Unofficial community project, not affiliated with Paradox Interactive. MIT License."));
+    ui::wrapped(std::string(tr("Overview")) + "   ·   " + tr("Plugins") + "   ·   " + tr("Catalog") + "   ·   " + tr("Appearance"));
     mui::begin_meta();
-    weak("Aa Bb Cc   0123456789   1.37.5");
+    ui::weak_wrapped("Aa Bb Cc Dd Ee Ff Gg   0123456789");
     mui::end_meta();
     ImGui::EndGroup();
     mui::end_card();
