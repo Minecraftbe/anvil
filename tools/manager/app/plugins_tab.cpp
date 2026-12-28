@@ -390,21 +390,20 @@ void ManagerApp::draw_plugins_tab() {
     const auto& report = snapshot_->report;
     ImGui::Spacing();
     ImGui::BeginDisabled(read_only() || !report || !report->cannot_check.empty());
-    if (ImGui::Button(tr("Install a plugin from a zip..."))) {
+    if (mui::tonal_button(tr("Install a plugin from a zip..."))) {
         if (const auto file = pick_zip(window_)) open_zip(*file);
     }
     ImGui::EndDisabled();
-    ImGui::SameLine();
+    same_line_if_fits(mui::button_width(tr("Open the plugins folder")));
     if (text_button(tr("Open the plugins folder"))) open_folder(game_ / "anvil" / "plugins");
-    ImGui::SameLine();
+    same_line_if_fits(mui::button_width(tr("Check again")));
     ImGui::BeginDisabled(pending_.valid());
     if (text_button(tr("Check again"))) refresh();
     ImGui::EndDisabled();
     // The hint follows the buttons where it fits, else it takes the next line.
     const char* hint = tr("You can also drop a plugin zip on this window.");
-    ImGui::SameLine();
-    if (ImGui::CalcTextSize(hint).x > ImGui::GetContentRegionAvail().x) ImGui::NewLine();
-    weak(hint);
+    same_line_if_fits(ImGui::CalcTextSize(hint).x);
+    weak_wrapped(hint);
 
     ImGui::Spacing();
     if (!report) {

@@ -1832,12 +1832,14 @@ void ManagerApp::draw_catalog_tab() {
                       "with its mod instead."));
     // Where the list comes from, and the link that asks GitHub again.
     ImGui::BeginDisabled(catalog_pending_.valid());
-    if (text_button(tr("Get the current list"))) get_current_list();
+    if (mui::tonal_button(tr("Get the current list"))) get_current_list();
     ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (catalog_pending_.valid()) weak(tr("asking GitHub..."));
-    else if (!catalog_fetched_) weak(trf("The list of Manager {0}.", {ANVIL_VERSION}));
-    else weak(catalog_by_check_ ? tr("The list from GitHub, read with the release check.") : tr("The list from GitHub."));
+    const std::string source = catalog_pending_.valid() ? tr("asking GitHub...")
+                             : !catalog_fetched_ ? trf("The list of Manager {0}.", {ANVIL_VERSION})
+                             : catalog_by_check_ ? tr("The list from GitHub, read with the release check.") : tr("The list from GitHub.");
+    same_line_if_fits(ImGui::CalcTextSize(source.c_str()).x);
+    weak_wrapped(source);
+    mui::begin_meta();
     if (checks_updates()) {
         weak_wrapped(tr("Anvil checks for updates, so the Manager reads this list from the anvil repository when it "
                         "starts (Updates on Overview turns it off). A plugin's zip is downloaded from its GitHub "
@@ -1846,6 +1848,7 @@ void ManagerApp::draw_catalog_tab() {
         weak_wrapped(tr("Nothing is downloaded until you click: the list from the anvil repository on GitHub, and a plugin's "
                         "zip from its GitHub release, installed only if its SHA-256 equals the list's."));
     }
+    mui::end_meta();
     if (catalog_signature_refused_) {
         banner("refused", Tone::Bad, tr("The list from GitHub didn't pass Anvil's signature check, so it wasn't used."));
     } else if (!catalog_error_.empty()) {
@@ -1860,10 +1863,11 @@ void ManagerApp::draw_catalog_tab() {
     const std::string& build = in.build;
     const bool steam = !gog_;
     const float line = ImGui::GetTextLineHeight();
-    const float indent = line + ImGui::GetStyle().ItemInnerSpacing.x * 2;
+    const float radius = std::round(mui::px(22));
+    const float indent = 2 * radius + std::round(mui::px(16));
 
-    // A card per plugin, as the Plugins list draws an entry: its state's glyph,
-    // the name in semibold, then what it does, its state and its actions.
+    // The monogram identifies the plugin. Its corner badge carries the same
+    // status glyph as the Plugins list, independently of the initial.
     for (const CatalogPlugin& plugin : catalog_->plugins) {
         const CatalogStatus status = catalog_status(plugin, build, in.anvil_version, in.local, in.mods);
         const auto installed = Version::parse(status.installed);
@@ -1871,9 +1875,21 @@ void ManagerApp::draw_catalog_tab() {
         const bool newer_installed = installed && pinned && *pinned < *installed;
         const bool problem = !status.for_build || !status.anvil_ok;
         ImGui::PushID(plugin.id.c_str());
-        begin_card("plugin");
-        const ImVec2 at = ImGui::GetCursorScreenPos();
+        begin_surface("plugin");
+        const auto origin = ImGui::GetCursorScreenPos();
+        const ImVec2 center(origin.x + radius, origin.y + radius);
         ImDrawList* draw = ImGui::GetWindowDrawList();
+        draw->AddCircleFilled(center, radius, ImGui::GetColorU32(mui::kSecondaryContainer));
+        const char* first = plugin.name.c_str();
+        const char* end = first + ImTextCountUtf8BytesFromChar(first, first + plugin.name.size());
+        ImGui::PushFont(mui::g_title_font, std::round(mui::px(27)));
+        const auto letter = ImGui::CalcTextSize(first, end);
+        draw->AddText({std::round(center.x - letter.x * 0.5f), std::round(center.y - letter.y * 0.5f)},
+                      ImGui::GetColorU32(mui::kTonal), first, end);
+        ImGui::PopFont();
+        const ImVec2 badge(center.x + radius * 0.78f, center.y + radius * 0.78f);
+        draw->AddCircleFilled(badge, line * 0.55f, ImGui::GetColorU32(mui::kPanel));
+        const ImVec2 at(badge.x - line * 0.5f, badge.y - line * 0.5f);
         if (problem) {
             anvil::ui::draw_glyph(draw, at, line, anvil::ui::Glyph::Attention);
         } else if (status.current(plugin)) {
@@ -1884,11 +1900,13 @@ void ManagerApp::draw_catalog_tab() {
             anvil::ui::draw_glyph(draw, at, line, status.installed.empty() ? anvil::ui::Glyph::Off : anvil::ui::Glyph::On);
         }
         ImGui::Indent(indent);
-        anvil::ui::strong(plugin.name.c_str());
-        ImGui::SameLine();
-        weak(plugin.version);
+        ImGui::PushFont(mui::g_title_font, mui::heading_size());
+        wrapped(plugin.name);
+        ImGui::PopFont();
+        same_line_if_fits(ImGui::CalcTextSize(plugin.version.c_str()).x);
+        weak_wrapped(plugin.version);
         if (plugin.affects_gameplay) {
-            ImGui::SameLine();
+            same_line_if_fits(mui::tag_width(tr("changes the game")));
             tag(tr("changes the game"), true);
             if (ImGui::IsItemHovered()) {
                 ImGui::SetTooltip("%s", tr("It changes the game. Anvil keeps it out of ironman and multiplayer games unless you allow it there."));
@@ -1926,16 +1944,16 @@ void ManagerApp::draw_catalog_tab() {
         // Its actions: Install or Update as a button, the links as text buttons.
         if (!status.current(plugin) && !newer_installed) {
             ImGui::BeginDisabled(!can_install || read_only() || download_pending_.valid());
-            if (ImGui::Button(status.installed.empty() ? tr("Install...") : tr("Update..."))) {
+            if (mui::tonal_button(status.installed.empty() ? tr("Install...") : tr("Update..."))) {
                 download_ = plugin;
                 open_download_ = true;
             }
             ImGui::EndDisabled();
-            ImGui::SameLine();
+            same_line_if_fits(mui::button_width(tr("Open its page")));
         }
         if (text_button(tr("Open its page"))) open_url(plugin.page);
         if (!plugin.workshop.empty() && steam) {
-            ImGui::SameLine();
+            same_line_if_fits(mui::button_width(tr("Subscribe on Steam Workshop")));
             if (text_button(tr("Subscribe on Steam Workshop"))) open_url(plugin.workshop);
         }
         ImGui::Unindent(indent);
@@ -2277,11 +2295,11 @@ void ManagerApp::draw_log_tab() {
         previous = chosen == 1;
         reload = true;
     }
-    ImGui::SameLine();
+    same_line_if_fits(mui::button_width(tr("Reload")));
     if (text_button(tr("Reload"))) reload = true;
-    ImGui::SameLine();
+    same_line_if_fits(mui::button_width(tr("Copy")));
     if (text_button(tr("Copy"))) copy_to_clipboard(window_, log_text_);
-    ImGui::SameLine();
+    same_line_if_fits(mui::button_width(tr("Open the folder")));
     if (text_button(tr("Open the folder"))) open_folder(game_ / "anvil");
     if (reload) {
         log_report_ = false;
@@ -2294,8 +2312,7 @@ void ManagerApp::draw_log_tab() {
     // The problem report (issue #186): what the bug forms ask for, with private paths shortened, shown where the
     // log was so the player sees what the clipboard holds.
     ImGui::Spacing();
-    begin_card("report");
-    strong(tr("Report a problem"));
+    begin_surface("report", tr("Report a problem"));
     if (log_report_) {
         weak_wrapped(report_copied_ ? tr("The report is in the clipboard. Nothing is uploaded.")
                                     : tr("The clipboard could not be opened."));
@@ -2305,12 +2322,12 @@ void ManagerApp::draw_log_tab() {
         weak_wrapped(tr("For an issue: versions, the game build, the plugins and why one is skipped, and the end of "
                         "anvil.log, with your folders and Windows user name left out."));
     }
-    if (ImGui::Button(tr("Copy a problem report"))) {
+    if (mui::tonal_button(tr("Copy a problem report"))) {
         set_log_text(make_problem_report());
         log_report_ = true;
         report_copied_ = copy_to_clipboard(window_, log_text_);
     }
-    ImGui::SameLine();
+    same_line_if_fits(mui::button_width(tr("Open an Anvil issue")));
     if (text_button(tr("Open an Anvil issue"))) open_url("https://github.com/happy-dwarf-team/anvil/issues/new/choose");
     end_card();
 
@@ -2356,18 +2373,33 @@ std::string ManagerApp::make_problem_report() const {
 }
 
 void ManagerApp::draw_about_tab() {
+    begin_surface("about");
+    const auto at = ImGui::GetCursorScreenPos();
+    const float r = mui::px(34);
+    draw_anvil_mark({at.x + r, at.y + r}, r);
+    ImGui::Dummy({r * 2, r * 2});
+    ImGui::SameLine(0, std::round(mui::px(20)));
+    ImGui::BeginGroup();
+    ImGui::PushFont(mui::g_title_font, std::round(mui::px(32)));
+    mui::text_wrapped("Anvil Manager");
+    ImGui::PopFont();
+    weak(ANVIL_VERSION);
+    ImGui::EndGroup();
+    ImGui::Spacing();
     wrapped(trf("Anvil Manager {0} installs Anvil {1}, the native plugin loader for Europa Universalis IV 1.37.5, and "
                 "manages its plugins.",
                 {ANVIL_VERSION, package_->version}));
     weak_wrapped(tr("Unofficial community project, not affiliated with Paradox Interactive. MIT License."));
-    if (text_button(tr("Anvil on GitHub"))) open_url("https://github.com/happy-dwarf-team/anvil");
+    if (mui::tonal_button(tr("Anvil on GitHub"))) open_url("https://github.com/happy-dwarf-team/anvil");
+    end_card();
     ImGui::Spacing();
-    ::anvil::ui::section(tr("Third-party code"));
+    begin_surface("licenses", tr("Third-party code"));
     weak_wrapped(trf("Dear ImGui, miniz, toml++ and Zydis (MIT License). Their license texts are in "
                      "anvil/versions/{0}/docs/third-party after installing.", {ANVIL_VERSION}));
     weak_wrapped(trf("Chinese, Japanese and Korean text uses subsets of Source Han Sans by Adobe (SIL Open Font License "
                      "1.1, Reserved Font Name 'Source'). The license is in anvil/versions/{0}/docs/third-party after "
                      "installing.", {ANVIL_VERSION}));
+    end_card();
 }
 
 void ManagerApp::start_plan(bool uninstall) {

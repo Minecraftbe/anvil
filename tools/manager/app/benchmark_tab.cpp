@@ -217,6 +217,7 @@ void BenchmarkTab::draw_setup(const BenchmarkContext& context) {
         check(context);
     }
 
+    begin_surface("setup");
     // The series' two choices as facts: the plugin compared and the warm starts it needs with and without it.
     if (begin_facts("series")) {
         ImGui::TableNextRow();
@@ -224,7 +225,7 @@ void BenchmarkTab::draw_setup(const BenchmarkContext& context) {
         ImGui::AlignTextToFramePadding();
         ImGui::TextColored(::anvil::ui::kTextWeak, "%s", tr("Compare"));
         ImGui::TableNextColumn();
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16);
+        ImGui::SetNextItemWidth(std::min(ImGui::GetFontSize() * 16, ImGui::GetContentRegionAvail().x));
         if (ImGui::BeginCombo("##compare", plugin_.c_str())) {
             for (const ComparablePlugin& p : plugins) {
                 const std::string name = p.id + " " + p.version;
@@ -245,16 +246,17 @@ void BenchmarkTab::draw_setup(const BenchmarkContext& context) {
         if (const int chosen = ::anvil::ui::segmented("target", names, enabled, nullptr, 3, current, false); chosen >= 0) {
             target_ = kTargets[chosen];
         }
-        ImGui::SameLine();
-        weak(trf("each without and with the plugin; about {0} starts in all, about {1} minutes",
-                 {std::to_string(2 * target_), std::to_string((2 * target_ * kSecondsPerStart + 59) / 60)}));
+        const auto duration = trf("each without and with the plugin; about {0} starts in all, about {1} minutes",
+                                   {std::to_string(2 * target_), std::to_string((2 * target_ * kSecondsPerStart + 59) / 60)});
+        same_line_if_fits(ImGui::CalcTextSize(duration.c_str()).x);
+        weak_wrapped(duration);
         end_facts();
     }
 
     // The checks as states: each problem with its glyph and what fixes it, then
     // the checks that pass in one line, which unfolds (ui-guidelines §2: the usual is quiet).
     ImGui::Spacing();
-    ::anvil::ui::section(tr("Before the series"));
+    ::anvil::ui::heading(tr("Before the series"));
     size_t passing = 0;
     for (const SetupCheck& c : checks_) {
         if (c.ok) {
@@ -287,6 +289,7 @@ void BenchmarkTab::draw_setup(const BenchmarkContext& context) {
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (text_button(tr("Check again"))) check(context);
+    end_card();
     draw_kept(context);
 }
 
