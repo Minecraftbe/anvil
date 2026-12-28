@@ -528,7 +528,13 @@ inline void end_facts() { ImGui::EndTable(); }
 // action last (dialog_row).
 inline bool begin_dialog(const char* id, const std::string& heading) {
     if (!ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar)) return false;
-    ::anvil::ui::heading(heading.c_str());
+    if (g_tint_surfaces) {
+        ImGui::PushFont(g_title_font, std::round(px(26)));
+        text_wrapped(heading);
+        ImGui::PopFont();
+    } else {
+        ::anvil::ui::heading(heading.c_str());
+    }
     ImGui::Dummy(ImVec2(0, ImGui::GetStyle().ItemSpacing.y));
     return true;
 }
@@ -558,20 +564,28 @@ enum class ActStyle { Primary, Danger };
 inline DialogAnswer dialog_row(const char* cancel, const char* action, ActStyle style = ActStyle::Primary,
                                bool act_enabled = true) {
     ImGui::Spacing();
+    if (g_tint_surfaces) ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {std::round(px(20)), std::round(px(10))});
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
     const float act_width = style == ActStyle::Danger ? danger_button_width(action) : button_width(action);
     const float width = act_width + (cancel != nullptr ? button_width(cancel) + spacing : 0.0f);
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - width));
+    const float available = ImGui::GetContentRegionAvail().x;
+    const bool stack = g_tint_surfaces && cancel != nullptr && width > available;
+    const float first_width = stack ? button_width(cancel) : width;
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, available - first_width));
     DialogAnswer answer = DialogAnswer::None;
     ImGui::PushID("dialog-row");
     if (cancel != nullptr) {
-        if (style == ActStyle::Danger ? primary_button(cancel) : ImGui::Button(cancel)) answer = DialogAnswer::Cancel;
-        ImGui::SameLine();
+        const bool cancelled = style == ActStyle::Danger ? primary_button(cancel)
+                             : g_tint_surfaces ? text_button(cancel) : ImGui::Button(cancel);
+        if (cancelled) answer = DialogAnswer::Cancel;
+        if (stack) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, available - act_width));
+        else ImGui::SameLine();
     }
     ImGui::BeginDisabled(!act_enabled);
     if (style == ActStyle::Danger ? danger_button(action) : primary_button(action)) answer = DialogAnswer::Act;
     ImGui::EndDisabled();
     ImGui::PopID();
+    if (g_tint_surfaces) ImGui::PopStyleVar();
     return answer;
 }
 

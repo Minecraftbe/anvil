@@ -123,15 +123,23 @@ inline void weak_wrapped(const std::string& text) {
 }
 
 inline void bullet(const std::string& text) {
-    ImGui::Bullet();
-    ImGui::SameLine();
+    const auto at = ImGui::GetCursorScreenPos();
+    const float em = ImGui::GetFontSize();
+    ImGui::GetWindowDrawList()->AddCircleFilled({at.x + 0.45f * em, at.y + 0.5f * em}, 0.125f * em,
+                                               ImGui::GetColorU32(::anvil::ui::kTextWeak));
+    ImGui::Indent(em);
     wrapped(text);
+    ImGui::Unindent(em);
 }
 
-// Modals: centred on every frame, a fixed width and the height of their contents.
+// Keep large type and long dialogs inside the work area, with room for the scrim.
 inline void next_modal(float width_in_fonts) {
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * width_in_fonts, 0), ImGuiCond_Always);
+    const auto* viewport = ImGui::GetMainViewport();
+    const float margin = std::round(::anvil::ui::px(32));
+    const float width = std::max(1.0f, std::min(ImGui::GetFontSize() * width_in_fonts, viewport->WorkSize.x - margin));
+    ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(width, 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSizeConstraints({width, 0}, {width, std::max(1.0f, viewport->WorkSize.y - margin)});
 }
 
 inline std::string join(const std::vector<std::string>& items) {

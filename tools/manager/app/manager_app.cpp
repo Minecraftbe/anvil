@@ -2710,6 +2710,13 @@ void ManagerApp::draw_plan_modal() {
         ImGui::EndPopup();
         return;
     }
+    // Keep the heading and actions in view while a long list of changes scrolls.
+    const float footer = std::round(mui::px(40)) + 2 * ImGui::GetStyle().ItemSpacing.y + ImGui::GetStyle().WindowPadding.y;
+    const float room = ImGui::GetMainViewport()->WorkSize.y - std::round(mui::px(32)) - ImGui::GetCursorPosY() - footer;
+    ImGui::SetNextWindowSizeConstraints({0, 0}, {FLT_MAX, std::max(ImGui::GetFrameHeight(), room)});
+    ImGui::BeginChild("plan-details", {0, 0}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize |
+                                               ImGuiChildFlags_NavFlattened);
+
     // Uninstalling asks here what goes with Anvil; each answer plans again.
     if (plan_->uninstall) {
         const Installation& now = *snapshot_->installation;
@@ -2745,6 +2752,7 @@ void ManagerApp::draw_plan_modal() {
             ImGui::TreePop();
         }
     }
+    ImGui::EndChild();
     const Installation& inst = *snapshot_->installation;
     const bool repair = inst.installed() && inst.dll_version == package_->version;
     const char* go = plan_->to_harmony ? tr("Switch") : plan_->uninstall ? tr("Uninstall") : repair ? tr("Repair") : tr("Install");
