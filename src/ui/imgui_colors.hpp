@@ -11,6 +11,10 @@ constexpr ImVec4 rgb(int hex, float alpha = 1.0f) {
                   static_cast<float>(hex & 0xff) / 255.0f, alpha);
 }
 
+// The Manager opts into tonal surfaces. The overlay keeps the compact controls
+// and neutral surfaces used on top of the game.
+inline bool g_tint_surfaces = false;
+
 // The initial palette also serves widgets drawn before the first style update.
 inline ImVec4 kBackground = rgb(0x0f0d13);
 inline ImVec4 kWindow = rgb(0x141218);
@@ -56,6 +60,10 @@ inline ImVec4 with_alpha(ImVec4 color, float alpha) {
 inline constexpr Accent lavender_light{0x64469c, 0x55388b, 0x492d7f, 0xffffff, 0x432675, 0xe7dcff};
 inline void apply_colors(const Accent& accent, bool light = false, bool tint_surfaces = false);
 
+inline ImVec4 blend(ImVec4 a, ImVec4 b, float t) {
+    return ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t);
+}
+
 // Sets the whole style, colours and sizes, at a scale of 1.
 inline void use_anvil_style() {
     ImGuiStyle& style = ImGui::GetStyle();
@@ -89,6 +97,7 @@ inline void use_anvil_style() {
 
 // Apply between frames without resetting DPI-scaled metrics or rebuilding fonts.
 inline void apply_colors(const Accent& accent, bool light, bool tint_surfaces) {
+    g_tint_surfaces = tint_surfaces;
     kBackground = rgb(light ? 0xeff2f5 : 0x0f0d13);
     kWindow = rgb(light ? 0xf7f9fb : 0x141218);
     kPanel = rgb(light ? 0xffffff : 0x211f26);
@@ -111,18 +120,19 @@ inline void apply_colors(const Accent& accent, bool light, bool tint_surfaces) {
     kEmber = rgb(accent.primary);
     if (tint_surfaces) {
         // Opaque surfaces keep the same tone over the page and inside scrolling children.
-        const auto neutral = rgb(light ? 0xffffff : 0x101113);
-        const auto surface = [&](float amount) {
-            return ImVec4(neutral.x + (kEmber.x - neutral.x) * amount, neutral.y + (kEmber.y - neutral.y) * amount,
-                          neutral.z + (kEmber.z - neutral.z) * amount, 1.0f);
-        };
-        kBackground = surface(light ? 0.085f : 0.025f);
-        kWindow = surface(light ? 0.018f : 0.055f);
-        kRaised = surface(light ? 0.065f : 0.12f);
-        kFrame = surface(light ? 0.10f : 0.18f);
-        kFrameHovered = surface(light ? 0.15f : 0.23f);
-        kFrameActive = surface(light ? 0.20f : 0.28f);
-        kLine = surface(light ? 0.17f : 0.25f);
+        const auto neutral = rgb(light ? 0xffffff : 0x101012);
+        const auto surface = [&](float amount) { return blend(neutral, kEmber, amount); };
+        kBackground = surface(light ? 0.072f : 0.022f);
+        kWindow = surface(light ? 0.040f : 0.046f);
+        kPanel = surface(light ? 0.0f : 0.113f);
+        kRaised = surface(light ? 0.076f : 0.16f);
+        kFrame = surface(light ? 0.11f : 0.20f);
+        kFrameHovered = surface(light ? 0.16f : 0.26f);
+        kFrameActive = surface(light ? 0.21f : 0.31f);
+        kLine = surface(light ? 0.17f : 0.24f);
+        kText = blend(rgb(light ? 0x191a1c : 0xe9e9e9), kEmber, 0.055f);
+        kTextWeak = blend(rgb(light ? 0x42454a : 0xcbc9cf), kEmber, 0.10f);
+        kTextDim = blend(rgb(light ? 0x54585e : 0xb9b7be), kEmber, 0.10f);
     }
     kEmberHovered = rgb(accent.hover);
     kEmberActive = rgb(accent.active);

@@ -239,8 +239,9 @@ inline void checkbox_note(const std::string& text) {
 inline bool chip(const char* label, bool on) {
     const float h = px(30);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(px(11), std::max(0.0f, (h - ImGui::GetFontSize()) * 0.5f)));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, h * 0.5f);
-    ImGui::PushStyleColor(ImGuiCol_Button, on ? kSel : kFrame);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, g_tint_surfaces ? px(9) : h * 0.5f);
+    const ImVec4 fill = g_tint_surfaces ? (on ? kSecondaryContainer : ImVec4(0, 0, 0, 0)) : (on ? kSel : kFrame);
+    ImGui::PushStyleColor(ImGuiCol_Button, fill);
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? with_alpha(kEmber, 0.20f) : kFrameHovered);
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, on ? with_alpha(kEmber, 0.26f) : kFrameActive);
     ImGui::PushStyleColor(ImGuiCol_Border, on ? kEmber : kControlOutline);
@@ -282,7 +283,7 @@ inline bool ghost_button(const char* label, const ImVec2& size = ImVec2(0, 0)) {
 }
 
 // A secondary action that is a link rather than a step: "Page", "Copy",
-// "Open the folder". Info text, no frame until hovered. At the start of a line
+// "Open the folder". No frame until hovered. At the start of a line
 // its text lines up with the text above it; its hover frame reaches into the margin.
 inline bool text_button(const char* label) {
     const ImGuiWindow* window = ImGui::GetCurrentWindowRead();
@@ -293,7 +294,7 @@ inline bool text_button(const char* label) {
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kFrameHovered);
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, kFrameActive);
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
-    ImGui::PushStyleColor(ImGuiCol_Text, kInfo);
+    ImGui::PushStyleColor(ImGuiCol_Text, g_tint_surfaces ? kEmber : kInfo);
     const bool pressed = ImGui::Button(label);
     ImGui::PopStyleColor(5);
     return pressed;
@@ -486,8 +487,10 @@ inline bool list_row(const char* id, bool selected, int lines) {
     if (selected || hovered) {
         const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
         ImDrawList* draw = ImGui::GetWindowDrawList();
-        const ImVec4 fill = selected ? with_alpha(kEmber, hovered ? 0.20f : 0.14f) : kRaised;
-        draw->AddRectFilled({min.x, min.y + px(2)}, {max.x, max.y - px(2)}, ImGui::GetColorU32(fill), px(12));
+        const ImVec4 active = g_tint_surfaces ? blend(kPanel, kSecondaryContainer, hovered ? 0.87f : 0.72f)
+                                               : with_alpha(kEmber, hovered ? 0.20f : 0.14f);
+        draw->AddRectFilled({min.x, min.y + px(2)}, {max.x, max.y - px(2)}, ImGui::GetColorU32(selected ? active : kRaised),
+                            px(g_tint_surfaces ? 18.0f : 12.0f));
         if (selected) {
             const float inset = (max.y - min.y) * 0.26f;
             draw->AddRectFilled({min.x, min.y + inset}, {min.x + px(3), max.y - inset}, ImGui::GetColorU32(kEmber), px(2));

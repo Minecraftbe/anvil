@@ -269,8 +269,9 @@ inline int segmented(const char* id, const char* const* labels, const bool* enab
     const ImVec2 box(at.x, std::round(at.y + (frame - box_h) * 0.5f));
     ImDrawList* draw = ImGui::GetWindowDrawList();
     ImGui::BeginDisabled(disabled);
-    draw->AddRectFilled(box, ImVec2(box.x + width, box.y + box_h), ImGui::GetColorU32(kWindow), px(7));
-    draw->AddRect(box, ImVec2(box.x + width, box.y + box_h), ImGui::GetColorU32(kBorder), px(7));
+    const float radius = g_tint_surfaces ? box_h * 0.5f : px(7);
+    draw->AddRectFilled(box, ImVec2(box.x + width, box.y + box_h), ImGui::GetColorU32(g_tint_surfaces ? kFrame : kWindow), radius);
+    if (!g_tint_surfaces) draw->AddRect(box, ImVec2(box.x + width, box.y + box_h), ImGui::GetColorU32(kBorder), radius);
     float x = box.x + inset;
     for (int i = 0; i < count; ++i) {
         ImGui::PushID(i);
@@ -284,13 +285,20 @@ inline int segmented(const char* id, const char* const* labels, const bool* enab
         ImGui::SetCursorScreenPos(min);
         if (ImGui::InvisibleButton("##seg", ImVec2(max.x - min.x, seg_h), ImGuiButtonFlags_EnableNav) && !selected) chosen = i;
         const bool hovered = ImGui::IsItemHovered();
-        if (selected) {
+        if (g_tint_surfaces) {
+            if (selected || hovered) {
+                draw->AddRectFilled(min, max, ImGui::GetColorU32(selected ? kEmber : kFrameActive), seg_h * 0.5f);
+            }
+            if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible) {
+                draw->AddRect(min, max, ImGui::GetColorU32(selected ? kOnEmber : kEmber), seg_h * 0.5f, px(2));
+            }
+        } else if (selected) {
             draw->AddRectFilled(min, max, ImGui::GetColorU32(kSel), px(5));
             draw->AddRect(min, max, ImGui::GetColorU32(kEmber), px(5));
         } else if (hovered) {
             draw->AddRectFilled(min, max, ImGui::GetColorU32(kRaised), px(5));
         }
-        const ImVec4 color = selected ? kTonal : hovered ? kText : kTextWeak;
+        const ImVec4 color = selected ? (g_tint_surfaces ? kOnEmber : kTonal) : hovered ? kText : kTextWeak;
         draw->AddText(font, ImGui::GetFontSize(), ImVec2(min.x + pad_x, std::round(min.y + (seg_h - ImGui::GetFontSize()) * 0.5f)),
                       ImGui::GetColorU32(color), labels[i], end);
         ImGui::EndDisabled();

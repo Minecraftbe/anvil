@@ -220,6 +220,8 @@ void load_fonts(float scale, const ManagerFont& family, int weight) {
     // Logs and crash reports: Consolas at 16 px, or the text's font.
     anvil::ui::g_mono_font = add({L"consola.ttf"}, std::round(16.0f * scale), false);
     anvil::ui::use_anvil_style();
+    ImGui::GetStyle().FrameRounding = 18;
+    ImGui::GetStyle().ChildRounding = 22;
     ImGui::GetStyle().ScaleAllSizes(scale);
     ImGui::GetStyle().FontSizeBase = body;
 }
