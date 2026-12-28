@@ -18,6 +18,7 @@
 #include "mods.hpp"
 #include "problem_report.hpp"
 #include "overview_art.hpp"
+#include "material.hpp"
 #include "sidebar.hpp"
 #include "start_menu.hpp"
 #include "ui.hpp"
@@ -918,20 +919,21 @@ void ManagerApp::draw() {
         const bool rail = viewport->WorkSize.x < font * 53.0f;
         ImGui::PushStyleColor(ImGuiCol_ChildBg, kBackground);
         ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, std::round(18 * font / kBodyPx)));
-        ImGui::BeginChild("sidebar", ImVec2(std::round(font * (rail ? 3.6f : 12.5f)), 0), ImGuiChildFlags_AlwaysUseWindowPadding);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, std::round(16 * font / kBodyPx)));
+        ImGui::BeginChild("sidebar", ImVec2(std::round(font * (rail ? 4.0f : 12.5f)), 0),
+                          ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
         ImGui::PopStyleVar(2);
         ImGui::PopStyleColor();
         draw_sidebar(rail);
         ImGui::EndChild();
         ImGui::SameLine(0, 0);
     }
-    const float gutter = shell ? std::round(mui::px(10)) : 0.0f;
+    const float gutter = shell ? std::round(mui::px(8)) : 0.0f;
     ImGui::SetCursorPosY(gutter);
     ImGui::PushStyleColor(ImGuiCol_ChildBg, mui::kWindow);
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, shell ? mui::px(28) : 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(::anvil::ui::px(24)), std::round(::anvil::ui::px(20))));
-    ImGui::BeginChild("page", ImVec2(-gutter, -gutter), ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(mui::px(20)), std::round(mui::px(18))));
+    ImGui::BeginChild("page", ImVec2(-gutter, -gutter), ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor();
     if (!package_) {
@@ -946,13 +948,19 @@ void ManagerApp::draw() {
         draw_page();
     }
     ImGui::EndChild();
+    const float inset = std::round(mui::px(24));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {inset, inset});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, mui::px(28));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
     draw_modals();
+    ImGui::PopStyleVar(3);
     ImGui::End();
 }
 
 void ManagerApp::draw_sidebar(bool rail) {
     const float px = ImGui::GetFontSize() / kBodyPx;
-    const float pad = std::round((rail ? 8 : 12) * px);
+    const float pad = std::round((rail ? 10 : 16) * px);
+    const bool compact = ImGui::GetWindowHeight() < 690.0f * px;
     const ImGuiStyle& style = ImGui::GetStyle();
 
     // Keep room for the navigation destinations on short windows and the rail.
@@ -981,14 +989,7 @@ void ManagerApp::draw_sidebar(bool rail) {
     const fs::path gog_start = gog_ ? gog_program(game_) : fs::path();
     const char* play_word = running_ ? tr("EU4 is running") : tr("Play EU4");
     const float play_width = ImGui::GetContentRegionAvail().x - pad;
-    const float play_text = ImGui::CalcTextSize(play_word).x;
-    const bool show_icon = !running_ && play_text + 3.5f * ImGui::GetFontSize() < play_width;
-    const std::string play = rail || show_icon ? "###play" : std::string(play_word) + "###play";
-    const ImVec2 play_size(play_width, std::round(48 * px));
-    const float radius = play_size.y * 0.5f;
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, radius);
-    const bool play_clicked = yields ? ImGui::Button(play.c_str(), play_size) : primary_button(play.c_str(), play_size, radius);
-    ImGui::PopStyleVar();
+    const bool play_clicked = play_control(play_word, play_width, rail, yields, running_);
     if (play_clicked) {
         const bool started = launch_game(gog_start);
         launcher_opened_ = started && gog_;
@@ -997,16 +998,6 @@ void ManagerApp::draw_sidebar(bool rail) {
         } else if (!started) {
             show_message(tr("Steam did not start"), tr("Windows could not open steam://rungameid/236850. Is Steam installed?"));
         }
-    }
-    if (rail || show_icon) {
-        const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
-        const float line = ImGui::GetTextLineHeight();
-        const float y = (min.y + max.y) * 0.5f;
-        const float x = (min.x + max.x - (rail ? 0.0f : play_text + line * 1.2f)) * 0.5f;
-        const auto ink = ImGui::GetColorU32(yields ? kText : kOnEmber);
-        auto* draw = ImGui::GetWindowDrawList();
-        draw_play_glyph(draw, {x + (rail ? 0.0f : line * 0.36f), y}, line * 0.76f, ink);
-        if (!rail) draw->AddText({std::round(x + line * 1.2f), std::round(y - line * 0.5f)}, ink, play_word);
     }
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
@@ -1043,7 +1034,7 @@ void ManagerApp::draw_sidebar(bool rail) {
         ImGui::PopStyleColor();
         ::anvil::ui::end_meta();
     }
-    ImGui::Dummy(ImVec2(0, std::round(8 * px)));
+    if (!compact) ImGui::Dummy(ImVec2(0, std::round(8 * px)));
 
     // The pages in three groups parted by a gap: what a player uses, the tools, About.
     // While a benchmark series runs, every page but Benchmark is locked.
@@ -1060,7 +1051,7 @@ void ManagerApp::draw_sidebar(bool rail) {
         ImGui::EndDisabled();
     };
     const auto gap = [&] {
-        const float space = std::round((rail ? 5 : 7) * px);
+        const float space = std::round((compact ? 4 : rail ? 5 : 7) * px);
         ImGui::Dummy({0, space});
         const ImVec2 at = ImGui::GetCursorScreenPos();
         const float w = ImGui::GetContentRegionAvail().x;
@@ -1084,6 +1075,9 @@ void ManagerApp::draw_sidebar(bool rail) {
     entry({N_("Crashes"), NavIcon::Crashes, crashed, false, crashed > 0 ? std::string(tr("The game crashed last time")) : std::string()});
     entry({N_("Benchmark"), NavIcon::Benchmark});
     entry({N_("Log"), NavIcon::Log});
+    // Anchor preferences near the game details when the drawer has spare height.
+    const float tools_bottom = ImGui::GetWindowHeight() - std::round((rail ? 140 : 206) * px);
+    if (ImGui::GetCursorPosY() < tools_bottom) ImGui::SetCursorPosY(tools_bottom);
     gap();
     entry({N_("Appearance"), NavIcon::Appearance});
     entry({N_("About"), NavIcon::About});
@@ -1099,18 +1093,24 @@ void ManagerApp::draw_sidebar(bool rail) {
                                               (update.offered() ? std::string(" · ") + tr("update ready") : std::string())
                                     : inst != nullptr ? std::string(tr("Anvil is not installed"))
                                                       : std::string();
-    ::anvil::ui::begin_meta();
-    const float lines = ImGui::GetTextLineHeightWithSpacing() * (anvil_words.empty() ? 1.0f : 2.0f);
-    const float bottom = ImGui::GetWindowHeight() - style.WindowPadding.y - lines - std::round(4 * px);
+    mui::begin_meta();
+    const float inset = std::round(28 * px);
+    const float available = ImGui::GetWindowWidth() - inset - pad;
+    const float height = ImGui::GetTextLineHeight() + (anvil_words.empty() ? 0.0f : std::round(4 * px) + wrapped_height(anvil_words, available));
+    const float bottom = ImGui::GetWindowHeight() - style.WindowPadding.y - height - std::round(12 * px);
     if (ImGui::GetCursorPosY() < bottom) ImGui::SetCursorPosY(bottom);
-    ImGui::SetCursorPosX(24 * px);
-    ImGui::TextColored(::anvil::ui::kTextDim, "%s", game.c_str());
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, std::round(4 * px)});
+    ImGui::SetCursorPosX(inset);
+    mui::strong_wrapped(game.c_str(), inset + available);
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", u8(game_).c_str());
     if (!anvil_words.empty()) {
-        ImGui::SetCursorPosX(24 * px);
-        ImGui::TextColored(::anvil::ui::kTextDim, "%s", anvil_words.c_str());
+        ImGui::SetCursorPosX(inset);
+        ImGui::PushStyleColor(ImGuiCol_Text, kTextWeak);
+        mui::text_wrapped_at(anvil_words, inset + available);
+        ImGui::PopStyleColor();
     }
-    ::anvil::ui::end_meta();
+    ImGui::PopStyleVar();
+    mui::end_meta();
 }
 
 void ManagerApp::draw_page() {

@@ -15,8 +15,8 @@ enum class NavIcon { Overview, Plugins, Catalog, Benchmark, Crashes, Log, Appear
 // Draws `icon` in a square of side `size` with its top-left corner at `at`.
 void draw_nav_icon(ImDrawList* draw, ImVec2 at, float size, NavIcon icon, ImU32 color, bool selected);
 
-// The play triangle of the rail's Play button, centred on `center`.
-void draw_play_glyph(ImDrawList* draw, ImVec2 center, float size, ImU32 color);
+// Extended play action in the drawer, collapsed to a single icon on the rail.
+bool play_control(const char* label, float width, bool rail, bool secondary, bool running);
 
 struct NavEntry {
     const char* id;     // the page's English name: its id, and its label through tr()
