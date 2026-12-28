@@ -157,13 +157,15 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
     const bool clicked = ImGui::Selectable("##nav", selected, ImGuiSelectableFlags_None, ImVec2(w, h));
     ImGui::PopStyleColor(3);
     const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+    const bool focused = ImGui::IsItemFocused() && ImGui::GetIO().NavVisible;
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const char* label = i18n::tr(entry.id);
-    if (selected || hovered) {
+    if (selected || hovered || focused) {
         const float inset = std::round((rail ? 6 : 12) * px);
         const float dy = rail ? std::round(6 * px) : 0.0f;
         const ImVec2 a(at.x + inset, at.y + dy), b(at.x + w - inset, at.y + h - dy);
         if (selected) draw->AddRectFilled(a, b, ImGui::GetColorU32(kSecondaryContainer), h * 0.5f);
+        if (focused) draw->AddRect(a, b, ImGui::GetColorU32(kEmber), h * 0.5f, 2.0f * px);
         if (hovered || ImGui::IsItemActive()) {
             const float opacity = ImGui::IsItemActive() ? 0.12f : 0.08f;
             draw->AddRectFilled(a, b, ImGui::GetColorU32(with_alpha(selected ? kTonal : kText, opacity)), h * 0.5f);
@@ -186,7 +188,7 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
                 draw_pending_dot(draw, ImVec2(corner.x + g * 0.5f, corner.y + g * 0.5f), g * 0.36f);
             }
         }
-        if (hovered) {
+        if (hovered || focused) {
             ImGui::SetTooltip("%s", entry.tip.empty() ? label : entry.tip.c_str());
         }
     } else {
@@ -214,7 +216,7 @@ bool nav_item(const NavEntry& entry, bool selected, bool rail) {
         const ImVec4 clip(x, at.y, right, at.y + h);
         draw->AddText(selected ? g_title_font : nullptr, ImGui::GetFontSize(), ImVec2(x, at.y + std::round((h - ImGui::GetTextLineHeight()) * 0.5f)),
                       ImGui::GetColorU32(selected ? kTonal : kText), label, nullptr, 0.0f, &clip);
-        if (hovered && (!entry.tip.empty() || ImGui::CalcTextSize(label).x > right - x)) {
+        if ((hovered || focused) && (!entry.tip.empty() || ImGui::CalcTextSize(label).x > right - x)) {
             ImGui::SetTooltip("%s", entry.tip.empty() ? label : entry.tip.c_str());
         }
     }

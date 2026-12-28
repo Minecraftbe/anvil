@@ -2,9 +2,12 @@
 
 #include <imgui.h>
 
+#include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "ui/forge_widgets.hpp"
@@ -12,6 +15,18 @@
 
 // Small drawing helpers the Manager's tabs share.
 namespace anvil::manager::ui {
+
+// Match text_wrapped_at when sizing an illustration or a row of choices.
+inline float wrapped_height(std::string_view text, float width) {
+    namespace mui = ::anvil::ui;
+    if (!mui::needs_own_breaks(text)) return ImGui::CalcTextSize(text.data(), text.data() + text.size(), false, width).y;
+    auto* font = ImGui::GetFont();
+    const float size = ImGui::GetFontSize();
+    const auto lines = mui::wrap_starts(text, std::max(width, size), [&](const char* begin, const char* end) {
+        return font->CalcTextSizeA(size, FLT_MAX, 0.0f, begin, end).x;
+    });
+    return static_cast<float>(lines.size()) * size;
+}
 
 // Overview groups use filled surfaces. The title belongs to the group it names.
 inline void begin_overview_card(const char* id, const char* title = nullptr, float width = 0.0f) {
