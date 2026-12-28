@@ -28,14 +28,38 @@ inline float wrapped_height(std::string_view text, float width) {
     return static_cast<float>(lines.size()) * size;
 }
 
-// Overview groups use filled surfaces. The title belongs to the group it names.
-inline void begin_overview_card(const char* id, const char* title = nullptr, float width = 0.0f) {
+// When the description needs two lines, prefer a complete sentence on each.
+// Leave longer translations to the usual word and punctuation rules.
+inline void break_sentences(std::string& text, float width) {
+    if (ImGui::CalcTextSize(text.c_str()).x <= width) return;
+    for (std::string_view stop : {". ", "。"}) {
+        const auto at = text.find(stop);
+        if (at == std::string::npos) continue;
+        const auto split = at + stop.size();
+        if (split == text.size()) continue;
+        const char* next = text.c_str() + split;
+        if (ImGui::CalcTextSize(text.c_str(), next).x <= width && ImGui::CalcTextSize(next).x <= width) {
+            text.insert(split, 1, '\n');
+            return;
+        }
+    }
+}
+
+// Keep translated actions together as long as the next one fits in full.
+inline void same_line_if_fits(float width) {
+    const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + width <= right) ImGui::SameLine();
+}
+
+// Filled page surfaces keep the heading with the group it names.
+inline void begin_surface(const char* id, const char* title = nullptr, float width = 0.0f) {
     namespace mui = ::anvil::ui;
     const float pad = std::round(mui::px(width > 0.0f ? 16.0f : 20.0f));
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, mui::kRaised);
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, mui::px(20));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, mui::kPanel);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, mui::px(24));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, pad));
-    ImGui::BeginChild(id, {width, 0}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding,
+    ImGui::BeginChild(id, {width, 0},
+                      ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened,
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor();

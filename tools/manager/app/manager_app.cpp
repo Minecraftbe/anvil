@@ -86,33 +86,38 @@ void draw_anvil_mark(ImVec2 center, float radius) {
 }
 
 // Size the illustration around the actual localised text, including large fonts.
-void overview_header(const std::string& headline, const std::string& line, Tone tone, bool show_icon, bool light_theme) {
-    const float pad = std::round(mui::px(26));
+void overview_header(const std::string& headline, const std::string& line, Tone tone, bool show_icon, bool light_theme, bool connected) {
+    const float pad = std::round(mui::px(28));
     const float status_width = ImGui::GetContentRegionAvail().x;
     const float glyph = show_icon ? std::round(mui::px(30)) : 0.0f;
     // The leading slope only reaches into the bottom padding. Give the subtitle a
     // little more room when a modest reduction in the scene avoids a second line.
-    constexpr float occupied = 0.86f;
+    constexpr float occupied = 0.75f;
     float scene = 0.0f;
     if (status_width >= mui::px(580)) {
-        scene = std::min(status_width * 0.41f, mui::px(382));
+        scene = std::min(status_width * 0.49f, mui::px(466));
         const float spare = status_width - 2 * pad - glyph - ImGui::CalcTextSize(line.c_str()).x - 2.0f;
         const float fit = std::floor(spare / occupied);
         if (fit >= scene * 0.8f) scene = std::min(scene, fit);
     }
     const float text_width = std::max(mui::px(120), status_width - 2 * pad - scene * occupied);
-    const float heading = std::round(mui::px(32));
+    const float heading = std::round(mui::px(36));
     ImGui::PushFont(mui::g_title_font, heading);
     const float title_height = wrapped_height(headline, text_width);
     ImGui::PopFont();
-    const float content = title_height + ImGui::GetStyle().ItemSpacing.y + wrapped_height(line, text_width - glyph);
-    const float height = std::ceil(std::max(scene * 0.4f, content + pad * 2));
+    auto subtitle = line;
+    break_sentences(subtitle, text_width - glyph);
+    const float content = title_height + ImGui::GetStyle().ItemSpacing.y + wrapped_height(subtitle, text_width - glyph);
+    const float height = std::ceil(std::max(scene * 0.375f, content + pad * 2));
     const ImVec2 at = ImGui::GetCursorScreenPos();
     const ImVec2 end(at.x + status_width, at.y + height);
-    const float corner = std::round(mui::px(24));
+    const float corner = scene > 0 && !connected ? std::min(std::round(mui::px(28)), scene * 0.105f) : std::round(mui::px(28));
     auto* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(at, end, ImGui::GetColorU32(mui::kSecondaryContainer), corner);
-    if (scene > 0.0f && ImGui::IsRectVisible(at, end)) overview_landscape(*draw, end, scene, corner, light_theme);
+    if (connected) {
+        // Join the header to the action surface below, including its upper corners.
+        draw->AddRectFilled({at.x, end.y - 1}, {end.x, end.y + corner}, ImGui::GetColorU32(mui::kPanel));
+    }
+    if (ImGui::IsRectVisible(at, end)) overview_landscape(*draw, at, end, scene, corner, light_theme, connected);
     ImGui::SetCursorScreenPos({at.x + pad, at.y + std::round((height - content) * 0.5f)});
     ImGui::BeginGroup();
     const float right = ImGui::GetCursorPosX() + text_width;
@@ -124,12 +129,13 @@ void overview_header(const std::string& headline, const std::string& line, Tone 
         mui::tone_glyph(draw, ImGui::GetCursorScreenPos(), mui::px(20), tone);
         ImGui::Indent(glyph);
     }
-    mui::text_wrapped_at(line, right);
+    mui::text_wrapped_at(subtitle, right);
     if (show_icon) ImGui::Unindent(glyph);
     ImGui::PopStyleColor();
     ImGui::EndGroup();
     ImGui::SetCursorScreenPos(at);
     ImGui::Dummy({status_width, height});
+    if (connected) ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y);
 }
 
 LocalTime local_time_now() {
@@ -1211,7 +1217,7 @@ void ManagerApp::draw_first_run() {
     bool first = true;
     const auto use = [&](const char* store, const fs::path& game) {
         ImGui::PushID(u8(game).c_str());
-        begin_card("game");
+        begin_surface("game");
         const char* label = tr("Use");
         ImGui::TextUnformatted(store);
         ImGui::SameLine();
@@ -1302,13 +1308,14 @@ void ManagerApp::draw_overview_tab() {
         : inst.harmony
             ? trf("{0} starts with Harmony. Install Anvil to load plugins.", {game_words})
             : trf("{0} starts as usual (vanilla). Install Anvil to load plugins.", {game_words});
-    // During setup the installation card immediately below already carries the state icon.
-    overview_header(headline, line, tone, installed || running_, light_theme_);
-    if (installed || running_) ImGui::Spacing();
-
-    // 2. After a rollback (ADR 0026 point 7), its card first.
     const bool rolled_shot = screenshot_ && screenshot_->update == "rolled";
     const std::string rolled_from = rolled_shot ? update.to : installed ? inst.rolled_back_from : std::string();
+    // The adjacent setup surface carries its own icon and shares the header's outer shape.
+    const bool setup = rolled_from.empty() && update.state == UpdateState::None && !nothing;
+    overview_header(headline, line, tone, installed || running_, light_theme_, setup);
+    if (!setup) ImGui::Spacing();
+
+    // 2. After a rollback (ADR 0026 point 7), its card first.
     if (!rolled_from.empty()) draw_rollback_card(rolled_shot ? update.from : inst.current_version, rolled_from);
 
     // The update card while the folder has an Anvil of another version (after Not now, a row
@@ -1357,7 +1364,7 @@ void ManagerApp::draw_overview_tab() {
         const float gap = std::round(mui::px(12));
         const float width = std::floor((ImGui::GetContentRegionAvail().x - gap * 2) / 3);
         const auto tile = [&](const char* id, Tone tile_tone, size_t n, const std::string& label) {
-            begin_overview_card(id, nullptr, width);
+            begin_surface(id, nullptr, width);
             const ImVec2 at = ImGui::GetCursorScreenPos();
             ::anvil::ui::draw_icon_square(ImGui::GetWindowDrawList(), at, tile_tone);
             ImGui::SetCursorScreenPos(ImVec2(at.x + ::anvil::ui::banner_indent(), at.y));
@@ -1384,7 +1391,7 @@ void ManagerApp::draw_overview_tab() {
         const std::vector<mui::LookItem> items = model != nullptr ? mui::needs_look(*model) : std::vector<mui::LookItem>{};
         const bool later = update.state == UpdateState::Later;
         if (!items.empty() || later) {
-            begin_overview_card("looks", tr("Needs a look"));
+            begin_surface("looks", tr("Needs a look"));
             if (later && row("update", Tone::Info,
                              update.pin ? trf("Anvil {0} is out", {update.to}) : trf("Anvil {0} is ready to install", {update.to}),
                              update.pin ? trf("You have {0}.", {update.from})
@@ -1432,7 +1439,16 @@ void ManagerApp::draw_overview_tab() {
     }
 
     // 5. Since last time: the last start's crash, plugin updates in the catalog, a newer Anvil.
-    begin_overview_card("since", tr("Since last time"));
+    begin_surface("since");
+    const auto origin = ImGui::GetCursorScreenPos();
+    const float indent = std::round(mui::px(34));
+    material::history(*ImGui::GetWindowDrawList(), {origin.x + mui::px(12), origin.y + mui::heading_size() * 0.5f},
+                      mui::px(9), ImGui::GetColorU32(kTextWeak));
+    ImGui::Indent(indent);
+    ImGui::PushFont(mui::g_title_font, mui::heading_size());
+    mui::text_wrapped(tr("Since last time"));
+    ImGui::PopFont();
+    ImGui::Unindent(indent);
     bool any = false;
     if (snapshot_->last_start_crashed && !snapshot_->crashes.empty()) {
         any = true;
@@ -1469,14 +1485,22 @@ void ManagerApp::draw_overview_tab() {
             start_pin_update(false);
         }
     }
-    if (!any) weak(tr("Nothing new since the last start."));
+    if (!any) {
+        const char* empty = tr("Nothing new since the last start.");
+        const float gap = std::round(mui::px(18));
+        if (indent + ImGui::GetItemRectSize().x + gap + ImGui::CalcTextSize(empty).x <= ImGui::GetContentRegionAvail().x) {
+            ImGui::SameLine(0, gap);
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::round((mui::heading_size() - ImGui::GetFontSize()) * 0.5f));
+        }
+        weak_wrapped(empty);
+    }
     end_card();
     ImGui::Spacing();
 
     // 6. At the next start: what loads and what Anvil does first (the lines that
     // stood above the Plugins list).
     if (installed && report) {
-        begin_overview_card("next-start", tr("At the next start"));
+        begin_surface("next-start", tr("At the next start"));
         const auto next_row = [&](Tone row_tone, const std::string& text) {
             const float g = std::round(ImGui::GetTextLineHeight() * 0.8f);
             const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -1521,7 +1545,7 @@ void ManagerApp::draw_overview_tab() {
     }
 
     // 7. Installation: the facts, then Repair..., Open the folder and, quiet at the right, Uninstall...
-    begin_overview_card("installation", tr("Installation"));
+    begin_surface("installation", tr("Installation"));
     const std::string folder = u8(game_);
     if (begin_facts("installed")) {
         ImGui::TableNextRow();
@@ -1627,11 +1651,11 @@ void ManagerApp::draw_overview_tab() {
     if (ImGui::Button(tr("Repair..."))) start_plan(false);
     ImGui::EndDisabled();
     if (nothing && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", tr("nothing to repair"));
-    ImGui::SameLine();
+    same_line_if_fits(mui::button_width(tr("Open the folder")));
     if (ImGui::Button(tr("Open the folder"))) open_folder(game_);
     // Uninstalling: quiet and at the right, and asked in its dialog (with what to remove too).
     const char* uninstall = tr("Uninstall...");
-    ImGui::SameLine();
+    same_line_if_fits(mui::button_width(uninstall));
     const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - mui::button_width(uninstall);
     if (right > ImGui::GetCursorPosX()) ImGui::SetCursorPosX(right);
     ImGui::BeginDisabled(read_only() || (!installed && !inst.anvil_folder && !inst.manager_copy));
@@ -1644,6 +1668,9 @@ void ManagerApp::draw_overview_tab() {
     ImGui::PopStyleColor(5);
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", tr("Without version.dll the game starts vanilla at once."));
+    end_card();
+    ImGui::Spacing();
+    begin_surface("update-settings");
     draw_updates_block();
     end_card();
 }
@@ -1698,10 +1725,17 @@ void ManagerApp::draw_install_state() {
         }
         break;
     }
-    begin_overview_card("state");
+    begin_surface("state");
     const auto icon = ImGui::GetCursorScreenPos();
-    mui::tone_glyph(ImGui::GetWindowDrawList(), icon, mui::px(22), tone);
-    ImGui::Indent(mui::px(34));
+    const float indent = std::round(mui::px(50));
+    const float r = std::round(mui::px(18));
+    auto* draw = ImGui::GetWindowDrawList();
+    draw->AddCircleFilled({icon.x + r, icon.y + r}, r, ImGui::GetColorU32(mui::with_alpha(mui::tone_color(tone), 0.13f)));
+    const float size = mui::px(22);
+    if (tone == Tone::Info) material::info(*draw, {icon.x + r, icon.y + r}, size * 0.42f, ImGui::GetColorU32(kInfo));
+    else mui::tone_glyph(draw, {icon.x + r - size * 0.5f, icon.y + r - size * 0.5f}, size, tone);
+    ImGui::Indent(indent);
+    break_sentences(state, ImGui::GetContentRegionAvail().x);
     wrapped(state);
     if (inst.dll != Installation::Dll::Foreign && !inst.legacy.empty()) {
         // A replace that was interrupted (M2, #541): installing finishes it.
@@ -1746,10 +1780,7 @@ void ManagerApp::draw_install_state() {
     if (unknown_dll) checkbox(tr("Replace the other version.dll"), &replace_foreign_dll_);
     const bool nothing = inst.intact() && inst.dll_version == version && inst.manager_current;
     ImGui::BeginDisabled(nothing || (unknown_dll && !replace_foreign_dll_));
-    const std::string action = label + "###install";
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(mui::px(22), mui::px(10)));
-    const bool install = nothing ? ImGui::Button(action.c_str()) : primary_button(action.c_str());
-    ImGui::PopStyleVar();
+    const bool install = nothing ? ImGui::Button((label + "###install").c_str()) : material::install_button("###install", label.c_str());
     if (install) start_plan(false);
     ImGui::EndDisabled();
     if (nothing) {
@@ -1762,13 +1793,15 @@ void ManagerApp::draw_install_state() {
         ImGui::SameLine(0, mui::px(14));
     }
     ImGui::PushStyleColor(ImGuiCol_Text, mui::kEmber);
-    const bool expanded = ImGui::TreeNodeEx("install-plugins", ImGuiTreeNodeFlags_FramePadding, "%s", details);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(mui::px(12), std::round(mui::px(12))));
+    const bool expanded = ImGui::TreeNodeEx("install-plugins", ImGuiTreeNodeFlags_FramePadding | ImGuiTreeNodeFlags_SpanLabelWidth, "%s", details);
+    ImGui::PopStyleVar();
     ImGui::PopStyleColor();
     if (expanded) {
         weak_wrapped(join(package_->standard_plugins));
         ImGui::TreePop();
     }
-    ImGui::Unindent(mui::px(34));
+    ImGui::Unindent(indent);
     end_card();
     ImGui::Spacing();
 }

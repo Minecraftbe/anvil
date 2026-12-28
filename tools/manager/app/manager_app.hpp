@@ -289,7 +289,7 @@ private:
     void choose_updates(update::Updates value);
     void draw_updates_question();
     void draw_updates_list();
-    void draw_updates_block();  // Overview's Installation card: the list, the last check, Check now
+    void draw_updates_block();  // Overview update settings and the last check
     // The pin (catalog/anvil.json from main): at the start with notify or auto, and on Check now.
     void check_pin();
     std::future<ManagerUpdateCheck> pin_pending_;
