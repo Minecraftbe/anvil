@@ -426,10 +426,12 @@ function renderGroup(item) {
         group.append(results);
     }
     if (group.classList.contains('licenses')) {
-        const license = el('details');
-        append(license, append(el('summary'), icon('down'), el('span', '', 'Microsoft Edge WebView2 SDK')),
-            document.getElementById('webview-license').content.cloneNode(true));
-        group.append(license);
+        for (const [id, name] of [['webview', 'Microsoft Edge WebView2 SDK'], ['noto', 'Noto Sans · SIL OFL 1.1']]) {
+            const license = el('details');
+            append(license, append(el('summary'), icon('down'), el('span', '', name)),
+                document.getElementById(id + '-license').content.cloneNode(true));
+            group.append(license);
+        }
     }
     if (group.getAttribute('role') === 'radiogroup') {
         const radios = [...group.children].filter(n => n.getAttribute('role') === 'radio' && !n.disabled);

@@ -3,14 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__ANVIL_NONCE__'; style-src 'nonce-__ANVIL_NONCE__'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__ANVIL_NONCE__'; style-src 'nonce-__ANVIL_NONCE__'; font-src data:; base-uri 'none'; form-action 'none'">
 <title>Anvil Manager</title>
-<style nonce="__ANVIL_NONCE__">@MANAGER_STYLE@</style>
+<style nonce="__ANVIL_NONCE__">
+@font-face {
+    font-family: "Noto Sans";
+    font-weight: 400 700;
+    font-display: swap;
+    src: url("data:font/woff2,@NOTO_WOFF2@") format("woff2");
+}
+@MANAGER_STYLE@
+</style>
 </head>
 <body>
 <div id="app"></div>
 <template id="voyage">@MANAGER_VOYAGE@</template>
 <template id="webview-license"><pre class="code">@SDK_LICENSE@</pre></template>
+<template id="noto-license"><pre class="code">@FONT_LICENSE@</pre></template>
 <script nonce="__ANVIL_NONCE__">
 'use strict';
 @MANAGER_ICONS@

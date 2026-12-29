@@ -78,6 +78,7 @@ add_custom_command(
     COMMAND ${CMAKE_COMMAND} "-DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}" "-DSDK=${webview2_SOURCE_DIR}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/web/embed.cmake"
     DEPENDS web/embed.cmake web/index.html.in web/voyage.svg web/style.css web/icons.js web/app.js
+        web/fonts/noto-sans.woff2 web/fonts/OFL.txt
         "${ANVIL_MANAGER_RC}.template" "${ANVIL_MANAGER_PACKAGE}" "${ANVIL_MANAGER_CATALOG}" "${webview2_SOURCE_DIR}/LICENSE.txt"
     COMMENT "Embedding the Manager's offline web interface"
     VERBATIM)

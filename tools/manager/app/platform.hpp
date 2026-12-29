@@ -31,7 +31,9 @@ struct ManagerFont {
     FontFile regular, semibold, bold;
     std::string local_name;
 };
-inline const ManagerFont default_ui_font{"Segoe UI", {L"segoeui.ttf"}, {L"seguisb.ttf"}, {L"segoeuib.ttf"}, {}};
+// The web document carries its default face. All other choices are local
+// DirectWrite families, including Segoe UI for existing preferences.
+inline const ManagerFont default_ui_font{"Noto Sans", {}, {}, {}, {}};
 const std::vector<ManagerFont>& installed_fonts();
 
 // The Manager's own settings, per Windows user: %LOCALAPPDATA%\Anvil\manager.toml.
