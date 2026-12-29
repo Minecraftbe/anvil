@@ -1,5 +1,9 @@
 # Forge: a design system for the Manager and the overlay (proposal)
 
+> This is the upstream design record. For this fork's desktop shell, use the
+> [Material branch guide](material-design.md#build-the-webview2-manager) and
+> [player UI guidelines](ui-guidelines.md).
+
 Status: decided in parts (§ Decided). The style, the Plugins tab's components and the
 Manager's shell (§ Shell) ship in Anvil 1.23.0 (§ Rollout); the rest is a proposal. The skin
 was tried as "Skin: Forge" on the throwaway page `tools/manager/prototype/module-switches.html` of the branch

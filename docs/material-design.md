@@ -24,6 +24,57 @@ git fetch upstream
 git status -sb
 ```
 
+## Build the WebView2 Manager
+
+The fork uses one desktop executable. The offline UI, the installed-version
+package and the plugin catalog are separate resources inside it. A current
+[Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
+is required to display the Manager. The runtime stays on the system and its
+size is excluded from EXE measurements. The game and in-game panel do not
+start WebView2. GitHub Actions stays disabled.
+
+Use **PowerShell 7**, **Visual Studio 2026** with the x64 C++ workload,
+Git and a CMake version that supports the Visual Studio 18 2026 generator.
+Run from the repository root. The existing build helper configures a new
+build directory when needed, then builds the Manager and its package.
+
+```powershell
+git branch --show-current
+& .\Build-Manager.ps1
+Get-Item .\build-vs2026\tools\manager\Release\AnvilManager.exe
+```
+
+The equivalent commands and targeted verification are below. The first
+configuration downloads the repository's build dependencies, including the
+SHA-256-pinned WebView2 SDK 1.0.3405.78. Only its static loader links into
+the EXE. Editing the web assets retriggers the resource build automatically.
+
+```powershell
+cmake -S . -B build-vs2026 -G 'Visual Studio 18 2026' -A x64
+cmake --build build-vs2026 --config Release --target anvil_manager --parallel
+cmake --build build-vs2026 --config Release --target anvil_manager_tests anvil_ui_model_tests anvil_ui_widgets_tests anvil_i18n_tests --parallel
+ctest --test-dir build-vs2026 -C Release -R '^anvil_(manager_tests|manager_check_package|ui_model_tests|ui_widgets_tests|i18n_tests)$' --output-on-failure
+```
+
+The `manager_check_package` test verifies the embedded package, catalog and
+compressed HTML resource without starting the browser. For a visual check,
+use the [offline capture instructions](../tools/manager/README.md#offline-previews).
+Keep snapshots, SDK files and Release binaries under the ignored build directory.
+
+### What to review after a sync
+
+| Area | Files and responsibilities |
+| --- | --- |
+| Desktop visuals | `tools/manager/web/` contains the HTML template, CSS, JavaScript controls, original SVG artwork, icons and CMake bundler. |
+| Window | `tools/manager/app/main.cpp`, `web_host.*` and `window_chrome.*` host one private WebView2 document, forward window changes and capture previews. |
+| UI state and actions | `web_view.*`, `ui.hpp`, `web_plugins.cpp` and the page presenters describe controls and validate replies against the active page and dialog. Keep file operations, approvals, downloads and launch decisions in C++. |
+| Shared UI | `src/ui/` shares plugin facts, prompt content and log filtering between the Manager and the ImGui overlay. `src/i18n/` supplies the translations and the overlay's font subsets. |
+| Packaging and tests | `tools/manager/CMakeLists.txt`, `app/manager.rc.in`, the root CMake targets and `tests/manager_web_tests.cpp` cover the resource, loader and event checks. |
+
+Review upstream changes to the plugin and update presenters in both renderers.
+Preserve the existing folder checks, read-only states, action ordering and
+confirmation conditions. The Manager still uses the same `manager.toml` keys.
+
 ## Bring a GitHub sync into the UI branch
 
 Start with a clean working tree. Keep local build output out of Git. Stop on

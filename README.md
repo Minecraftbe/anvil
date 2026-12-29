@@ -5,6 +5,8 @@
 
 > **Personal fork of [happy-dwarf-team/anvil](https://github.com/happy-dwarf-team/anvil).** Open **Appearance** in the Manager sidebar to choose Light, Dark or System, pick an accent, search installed Windows fonts and adjust size and weight. Before selecting a game folder, expand **Appearance** on the first screen. The in-game panel has its own Light or Dark button for the current session. Plugin loading, the SDK, permissions and the built-in updater still follow upstream.
 >
+> **Desktop UI.** This branch embeds the offline HTML, CSS, JavaScript and vector artwork in `AnvilManager.exe`. The window uses the installed [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The game uses its existing overlay. See [how to build and check the single EXE](docs/material-design.md#build-the-webview2-manager).
+>
 > **Develop on [material-design](https://github.com/Minecraftbe/anvil/tree/material-design).** The default branch `main` tracks upstream via Sync fork. GitHub Actions is disabled across this fork, including manual builds. The release badge links to upstream. See [branch setup, affected files and sync commands](docs/material-design.md).
 
 **Plugins for Europa Universalis IV, without touching `eu4.exe`.** Anvil is a `version.dll` that
@@ -93,6 +95,10 @@ Start from the [plugin template](https://github.com/happy-dwarf-team/anvil-plugi
 [examples](examples) and [docs/design.md](docs/design.md).
 
 ## Building
+
+For the fork's Manager on Visual Studio 2026, run [Build-Manager.ps1](Build-Manager.ps1)
+in PowerShell 7. CMake fetches the pinned WebView2 SDK from NuGet during the
+first configuration. All front-end assets build with CMake alone.
 
 Visual Studio 2022 (or Build Tools) with the C++ workload, CMake 3.25 or newer and Git:
 

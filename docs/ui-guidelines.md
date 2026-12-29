@@ -1,9 +1,10 @@
 # Player UI guidelines
 
-Rules for everything a player sees from Anvil: AnvilManager.exe, the in-game overlay
-(`anvil-overlay`) and the panels plugins draw in it. Both apps are Dear ImGui on the dark
-style of [`src/ui/imgui_colors.hpp`](../src/ui/imgui_colors.hpp); design §15 says what each
-one shows, this document says how. A pull request that changes a window, a tab, a panel or a
+These rules cover AnvilManager.exe, the in-game overlay (`anvil-overlay`) and the
+panels plugins draw in it. On this branch the Manager uses an embedded WebView2
+document styled in [`tools/manager/web/`](../tools/manager/web/). The overlay uses
+Dear ImGui and [`src/ui/imgui_colors.hpp`](../src/ui/imgui_colors.hpp). Design §15
+defines what each one shows. A pull request that changes a window, a tab, a panel or a
 player-facing string follows it, and its description says which rule it departs from and why.
 The design round accepted on 2026-12-03 ([ui-forge-2.md](ui-forge-2.md)) changes some of these
 rules; each of its pull requests rewrites them here as it lands, and until then they stand.
@@ -61,10 +62,10 @@ order: what does this do to my game, is it on now, and when does my change take 
 - **Translatable as a whole.** Every string goes through `tr` / `trf` as a complete sentence
   with `{0}` placeholders; never glue translated fragments together. A count takes its
   plural form from `trn` ("1 setting", "3 settings"), never "setting(s)". Leave room for German
-  (about 40 % longer than English) and for CJK line breaking: widths come from
-  `CalcTextSize` of the translated text, as the overlay's "Next start" column does, and
-  wrapped text goes through `text_wrapped` (`src/ui/text_wrap.hpp`), which breaks Chinese and
-  Japanese between characters and a path after its separators.
+  (about 40 % longer than English) and for CJK line breaking. In the Manager,
+  set the document language, allow wrapping and use flexible widths. The overlay
+  measures translated text with `CalcTextSize` and wraps it with `text_wrapped`
+  (`src/ui/text_wrap.hpp`).
 - **English first.** A new or changed string is written in English in the source and nowhere
   else; other languages show it in English until `src/i18n/translations/<code>.toml` has it
   (CONTRIBUTING.md, "Texts for players and translations"). So a layout must hold the English
@@ -76,10 +77,10 @@ order: what does this do to my game, is it on now, and when does my change take 
 ## 2. Layout
 
 - **The Manager is a sidebar and a page.** Its window keeps the system's title bar, drawn in
-  the Manager's own colours, and its icon. A sidebar on the left holds "Play EU4" on top,
-  the game it starts, the pages a player uses (Anvil, Plugins, Catalog), the tools under
-  their heading (Benchmark, Crashes, Log) and About at the bottom; the page beside it starts
-  with the notices that concern every page and its title. Below about 53 font sizes of
+  the Manager's own colours, and its icon. A sidebar on the left groups Overview,
+  Plugins and Catalog, then Crashes, Benchmark and Log. Appearance, About and
+  the selected game sit at the bottom. The top app bar holds the title, session
+  status and Play EU4. The page starts with cross-page notices. Below about 53 font sizes of
   width the sidebar folds to a rail of icons, each named in its tooltip. The overlay keeps
   its tabs: it is a panel in the game, not a window of its own. The shell is described in
   [ui-design-system.md](ui-design-system.md), "Shell".
@@ -113,23 +114,24 @@ order: what does this do to my game, is it on now, and when does my change take 
   pill per item, its icon and name, each selecting its item, the most serious first. It
   replaces the banner "Waiting for your approval:" and any second line that names the same
   items. What the player already decided on (a withdrawn version they kept) is not in it.
-- **Scrollbars are quiet.** ImGui's default bar is wide and grey on a lighter track. The
-  shared style in `src/ui/` sets it once for both apps: `ScrollbarSize` about 0.75 of the
+- **Scrollbars are quiet.** Set the Manager's rounded thumbs and transparent
+  tracks once in `web/style.css`. The shared overlay style in `src/ui/` sets
+  `ScrollbarSize` to about 0.75 of the
   font size, `ScrollbarRounding` at its maximum, `ScrollbarBg` transparent, the grab in the
   colour of the table borders (about `0.31, 0.31, 0.35`), lighter on hover (about `0.43,
   0.43, 0.50`) and the active blue of a frame (`FrameBgActive`) while dragged. A window does
   not set its own scrollbar style.
-- **Sizes in font units.** Widths, wrap positions and modal sizes are multiples of
-  `GetFontSize()` (wrap text at 30 to 40 of them), never pixels, so DPI scaling and the CJK
-  fonts keep the layout. Check a change at 100 % and 150 % scaling.
+- **Sizes in font units.** Use `rem` and container queries in the Manager and
+  multiples of `GetFontSize()` in the overlay. Check a change at 100 % and 150 %
+  scaling, including a compact window with the largest text setting.
 
 ## 3. State, colour and feedback
 
 - **Colours have meanings, and only these.** Good (loads, allowed), warning (needs a look,
   kept out of this game), bad (failed, will not load), info (waits for the next start), weak
-  (off, kept, secondary text). They are defined once, in `src/ui/`, and shared; a tab does
-  not define its own `ImVec4`. Their values, the accent and the style of the controls are
-  proposed in [ui-design-system.md](ui-design-system.md).
+  (off, kept, secondary text). Use the shared tones in `src/ui/` and their
+  light and dark CSS colour roles in `tools/manager/web/style.css`. Accent
+  choices must preserve the meaning of each state.
 - **Never colour alone.** Every coloured state also has its glyph of its own shape, and every
   state but the usual "on" its word, so it reads the same to a colour-blind player and on a
   screenshot in grey. Text stays at a contrast of at least 4.5:1
@@ -190,8 +192,10 @@ order: what does this do to my game, is it on now, and when does my change take 
   explain itself in a tooltip ("Changes the game": "Kept out of ironman and multiplayer
   unless you allow it there.") when the rule it explains is said visibly on the Plugins
   page, so the tooltip still adds and does not hold.
-- **Keyboard.** The Manager keeps ImGui's keyboard navigation on: every control is reachable
-  with Tab and the arrows and acts on Enter or Space. The overlay takes the keyboard only
+- **Keyboard.** Keep Manager controls reachable with Tab and arrow keys.
+  Use Enter or Space to activate buttons. Focus Cancel first in confirmation
+  dialogs and restore focus on dismissal. Honour reduced motion and forced
+  colours. The overlay takes the keyboard only
   while one of its text fields is active, and never steals focus from the game.
 - **The overlay serves the game.** It does not pause the game, does not open itself at start
   except for a notice from §3, keeps its windows inside the screen and remembers where the
@@ -199,8 +203,8 @@ order: what does this do to my game, is it on now, and when does my change take 
 
 ## 5. Plugins, modules and settings
 
-One model, drawn the same way in the Manager's and the overlay's Plugins tab. The shared
-view model lives in `src/ui/` (ADR 0013), so the two apps cannot drift. The prototype that
+The Manager and overlay render one plugin model and use the same confirmation
+data from `src/ui/` (ADR 0013). The prototype that
 settled it is variant B5 of `tools/manager/prototype/module-switches.html` on the branch
 `prototype/module-switches` (throwaway, never merged).
 
