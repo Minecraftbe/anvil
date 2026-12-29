@@ -1,151 +1,147 @@
 #pragma once
 
-#include <imgui.h>
+#include "i18n/translate.hpp"
+#include "ui/view_types.hpp"
+#include "web_view.hpp"
 
 #include <algorithm>
-#include <cfloat>
-#include <cmath>
+#include <charconv>
 #include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "ui/forge_widgets.hpp"
-#include "ui/imgui_colors.hpp"
-
-// Small drawing helpers the Manager's tabs share.
 namespace anvil::manager::ui {
 
-// Match text_wrapped_at when sizing an illustration or a row of choices.
-inline float wrapped_height(std::string_view text, float width) {
-    namespace mui = ::anvil::ui;
-    if (!mui::needs_own_breaks(text)) return ImGui::CalcTextSize(text.data(), text.data() + text.size(), false, width).y;
-    auto* font = ImGui::GetFont();
-    const float size = ImGui::GetFontSize();
-    const auto lines = mui::wrap_starts(text, std::max(width, size), [&](const char* begin, const char* end) {
-        return font->CalcTextSizeA(size, FLT_MAX, 0.0f, begin, end).x;
-    });
-    return static_cast<float>(lines.size()) * size;
-}
-
-// When the description needs two lines, prefer a complete sentence on each.
-// Leave longer translations to the usual word and punctuation rules.
-inline void break_sentences(std::string& text, float width) {
-    if (ImGui::CalcTextSize(text.c_str()).x <= width) return;
-    for (std::string_view stop : {". ", "。"}) {
-        const auto at = text.find(stop);
-        if (at == std::string::npos) continue;
-        const auto split = at + stop.size();
-        if (split == text.size()) continue;
-        const char* next = text.c_str() + split;
-        if (ImGui::CalcTextSize(text.c_str(), next).x <= width && ImGui::CalcTextSize(next).x <= width) {
-            text.insert(split, 1, '\n');
-            return;
-        }
-    }
-}
-
-// Keep translated actions together as long as the next one fits in full.
-inline void same_line_if_fits(float width) {
-    const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
-    if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + width <= right) ImGui::SameLine();
-}
-
-// Filled page surfaces keep the heading with the group it names.
-inline void begin_surface(const char* id, const char* title = nullptr, float width = 0.0f) {
-    namespace mui = ::anvil::ui;
-    const float pad = std::round(mui::px(width > 0.0f ? 16.0f : 20.0f));
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, mui::kPanel);
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, mui::px(24));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, pad));
-    ImGui::BeginChild(id, {width, 0},
-                      ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor();
-    if (title) {
-        ImGui::PushFont(mui::g_title_font, mui::heading_size());
-        mui::text_wrapped(title);
-        ImGui::PopFont();
-        ImGui::Spacing();
-    }
-}
-
-// The state colours of the shared style (src/ui/imgui_colors.hpp).
-using ::anvil::ui::kGood;
-using ::anvil::ui::kWarn;
-using ::anvil::ui::kBad;
-using ::anvil::ui::kInfo;
-using ::anvil::ui::primary_button;
-using ::anvil::ui::strong;
-using ::anvil::ui::chip;
-using ::anvil::ui::state_note;
-using ::anvil::ui::begin_mono;
-using ::anvil::ui::end_mono;
-using ::anvil::ui::Tone;
-using ::anvil::ui::banner;
-using ::anvil::ui::begin_banner;
-using ::anvil::ui::end_banner;
-using ::anvil::ui::begin_card;
-using ::anvil::ui::end_card;
-using ::anvil::ui::begin_facts;
-using ::anvil::ui::fact;
-using ::anvil::ui::end_facts;
-using ::anvil::ui::text_button;
-using ::anvil::ui::tag;
-using ::anvil::ui::state_row;
-using ::anvil::ui::begin_dialog;
-using ::anvil::ui::begin_dialog_captioned;
 using ::anvil::ui::ActStyle;
 using ::anvil::ui::DialogAnswer;
-using ::anvil::ui::danger_button;
-using ::anvil::ui::dialog_row;
+using ::anvil::ui::Tone;
+
+// One UI thread and one window. The renderer owns layout, scrolling,
+// focus and animations. All choices and actions remain native.
+inline web::View document;
 
 inline std::string u8(const std::filesystem::path& path) {
     const auto text = path.u8string();
     return std::string(text.begin(), text.end());
 }
 
-inline void wrapped(const std::string& text) { ::anvil::ui::text_wrapped(text); }
-
-inline void colored_wrapped(const ImVec4& color, const std::string& text) {
-    ImGui::PushStyleColor(ImGuiCol_Text, color);
-    wrapped(text);
-    ImGui::PopStyleColor();
-}
-
-inline void weak(const std::string& text) { ImGui::TextDisabled("%s", text.c_str()); }
-
-inline void weak_wrapped(const std::string& text) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    wrapped(text);
-    ImGui::PopStyleColor();
-}
-
-inline void bullet(const std::string& text) {
-    const auto at = ImGui::GetCursorScreenPos();
-    const float em = ImGui::GetFontSize();
-    ImGui::GetWindowDrawList()->AddCircleFilled({at.x + 0.45f * em, at.y + 0.5f * em}, 0.125f * em,
-                                               ImGui::GetColorU32(::anvil::ui::kTextWeak));
-    ImGui::Indent(em);
-    wrapped(text);
-    ImGui::Unindent(em);
-}
-
-// Keep large type and long dialogs inside the work area, with room for the scrim.
-inline void next_modal(float width_in_fonts) {
-    const auto* viewport = ImGui::GetMainViewport();
-    const float margin = std::round(::anvil::ui::px(32));
-    const float width = std::max(1.0f, std::min(ImGui::GetFontSize() * width_in_fonts, viewport->WorkSize.x - margin));
-    ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(width, 0), ImGuiCond_Always);
-    ImGui::SetNextWindowSizeConstraints({width, 0}, {width, std::max(1.0f, viewport->WorkSize.y - margin)});
-}
-
 inline std::string join(const std::vector<std::string>& items) {
     std::string out;
     for (const std::string& item : items) out += (out.empty() ? "" : ", ") + item;
     return out;
+}
+
+inline const char* tone(Tone value) {
+    switch (value) {
+        case Tone::Good: return "good";
+        case Tone::Warn: return "warn";
+        case Tone::Bad: return "bad";
+        case Tone::Info: return "info";
+    }
+    return "";
+}
+
+inline void group(std::string_view style, std::string_view label = {}, std::string_view detail = {},
+                  std::string_view icon = {}) {
+    document.add("group", label, detail, style, icon);
+}
+
+inline void end() { document.add("end"); }
+inline void actions() { group("actions"); }
+inline void line() { document.add("divider"); }
+inline void details(std::string_view label, bool expanded = false) {
+    document.add("details", label).set("expanded", expanded);
+}
+inline void begin_surface(const char* id, std::string_view title = {}, std::string_view icon = {}) {
+    group(std::string("surface ") + id, title, {}, icon);
+}
+inline void end_card() { end(); }
+inline void begin_banner(const char* id, Tone value) {
+    group(std::string("banner ") + tone(value) + " " + id, {}, {}, tone(value));
+}
+inline void end_banner(Tone) { end(); }
+inline void banner(const char* id, Tone value, std::string_view text) {
+    document.add("notice", text, {}, std::string(tone(value)) + " " + id, tone(value));
+}
+inline void heading(std::string_view title, std::string_view icon = {}) { document.add("heading", title, {}, {}, icon); }
+inline void strong(std::string_view text) { document.add("strong", text); }
+inline void wrapped(std::string_view text) { if (!text.empty()) document.add("text", text); }
+inline void weak(std::string_view text) { if (!text.empty()) document.add("text", text, {}, "muted"); }
+inline void weak_wrapped(std::string_view text) { weak(text); }
+inline void colored_wrapped(Tone value, std::string_view text) { document.add("text", text, {}, tone(value)); }
+inline void bullet(std::string_view text) { document.add("text", text, {}, "bullet"); }
+inline void code(std::string_view text) { document.add("code", text); }
+inline void tag(std::string_view text, bool warn = false, std::string_view tip = {}) {
+    document.add("tag", text, tip, warn ? "warn" : "");
+}
+inline void state_row(Tone value, std::string_view text) { document.add("status", text, {}, tone(value), tone(value)); }
+inline void progress(double value, std::string_view label = {}) {
+    document.add("progress", label).set("value", std::clamp(value, 0.0, 1.0));
+}
+inline void fact(std::string_view name, std::string_view value) { document.add("fact", name, value); }
+inline void cells(std::initializer_list<std::string_view> values, bool header = false) {
+    Json& cells = document.add(header ? "columns" : "row").set("cells", Json::array());
+    for (auto value : values) cells.push(std::string(value));
+}
+inline bool button(std::string_view label, std::string_view style = "tonal", std::string_view icon = {},
+                   bool enabled = true, std::string_view detail = {}) {
+    document.add("button", label, detail, style, icon);
+    return document.action(enabled);
+}
+inline bool primary_button(std::string_view label, std::string_view icon = {}) { return button(label, "primary", icon); }
+inline bool text_button(std::string_view label, std::string_view icon = {}) { return button(label, "text", icon); }
+inline bool danger_button(std::string_view label) { return button(label, "danger"); }
+
+inline bool option(std::string_view kind, std::string_view label, bool selected, std::string_view detail = {},
+                   std::string_view icon = {}, bool enabled = true, std::string_view style = {}) {
+    document.add(kind, label, detail, style, icon).set("selected", selected);
+    return document.action(enabled);
+}
+inline bool chip(std::string_view label, bool active) { return option("chip", label, active); }
+inline bool checkbox(std::string_view label, bool* checked, std::string_view detail = {}) {
+    if (!option("checkbox", label, *checked, detail)) return false;
+    *checked = !*checked;
+    return true;
+}
+inline bool field(std::string_view label, std::string& value, std::string_view style = "text",
+                  std::string_view hint = {}) {
+    document.add("field", label, hint, style).set("value", value);
+    std::string edited;
+    if (!document.action(true, &edited) || value == edited) return false;
+    value = std::move(edited);
+    return true;
+}
+
+inline bool select(std::string_view label, const std::vector<std::string>& choices, int& selected,
+                   std::string_view unknown = {}, std::string_view style = {}) {
+    Json& item = document.add("select", label, unknown, style);
+    item.set("value", selected);
+    if (style == "font") {
+        item.set("search", i18n::tr("Search fonts"));
+        item.set("empty", i18n::tr("No matching fonts"));
+    }
+    Json& options = item.set("options", Json::array());
+    for (const auto& choice : choices) options.push(choice);
+    std::string value;
+    if (!document.action(!choices.empty(), &value) || value.empty()) return false;
+    int index = -1;
+    auto parsed = std::from_chars(value.data(), value.data() + value.size(), index);
+    if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() ||
+        index < 0 || static_cast<size_t>(index) >= choices.size() || index == selected) return false;
+    selected = index;
+    return true;
+}
+
+inline bool begin_dialog(std::string_view id, std::string_view title) { return document.enter_dialog(id, title, {}); }
+inline bool begin_dialog_captioned(std::string_view id, std::string_view caption) { return document.enter_dialog(id, {}, caption); }
+inline DialogAnswer dialog_row(const char* cancel, std::string_view act, ActStyle style = ActStyle::Primary, bool enabled = true) {
+    const bool danger = style == ActStyle::Danger;
+    group("dialog-actions");
+    const bool back = cancel && button(cancel, danger ? "primary cancel" : "text cancel");
+    const bool apply = button(act, danger ? "danger" : cancel ? "primary" : "primary accept", {}, enabled);
+    end();
+    return back ? DialogAnswer::Cancel : apply ? DialogAnswer::Act : DialogAnswer::None;
 }
 
 }  // namespace anvil::manager::ui

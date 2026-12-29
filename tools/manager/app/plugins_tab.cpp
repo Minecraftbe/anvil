@@ -19,15 +19,13 @@
 #include "platform.hpp"
 #include "ui.hpp"
 #include "ui/list_origin.hpp"
-#include "ui/plugin_widgets.hpp"
 #include "ui/plugins_host.hpp"
 #include "ui/plugins_view.hpp"
 #include "ui/setting_field.hpp"
 
-#include <imgui.h>
-#include <misc/cpp/imgui_stdlib.h>
-
 #include <algorithm>
+#include <charconv>
+#include <cmath>
 #include <functional>
 #include <set>
 #include <span>
@@ -151,9 +149,8 @@ struct ManagerApp::PluginsHost final : mui::ModsHost {
     bool has_header_buttons(size_t i) const override {
         return app.plugins_->model.plugins[i].origin == mui::Origin::Own && !source(i).folder.empty();
     }
-    float header_buttons_width(size_t) const override { return mui::button_width(tr("Remove...")); }
     void draw_header_buttons(size_t i) override {
-        if (ImGui::Button(tr("Remove..."))) app.ask_remove(source(i).folder);
+        if (danger_button(tr("Remove..."))) app.ask_remove(source(i).folder);
     }
 
     // The shared host logic's facts and actions (src/ui/plugins_host.hpp).
@@ -220,10 +217,9 @@ struct ManagerApp::PluginsHost final : mui::ModsHost {
         const mui::PluginSnap& p = app.plugins_->model.plugins[i];
         const std::vector<const CatalogPlugin*> updates = app.catalog_updates_here();
         if (std::any_of(updates.begin(), updates.end(), [&](const CatalogPlugin* c) { return c->id == p.id; })) {
-            if (ImGui::Button(tr("Update"))) app.page_ = "Catalog";
-            ImGui::SameLine();
+            if (button(tr("Update"))) app.page_ = "Catalog";
         }
-        if (!source(i).folder.empty() && ImGui::Button(tr("Remove..."))) app.ask_remove(source(i).folder);
+        if (!source(i).folder.empty() && danger_button(tr("Remove..."))) app.ask_remove(source(i).folder);
     }
     // ADR 0016 A4: the Manager alone overrules a hold.
     bool overrules_holds() const override { return true; }
@@ -231,14 +227,14 @@ struct ManagerApp::PluginsHost final : mui::ModsHost {
         const mui::PluginSnap& p = app.plugins_->model.plugins[i];
         if (!p.hold) return;
         if (p.hold->holds()) {
-            if (ImGui::Button(tr("Load it anyway..."))) app.ask_load_anyway(i);
-        } else if (ImGui::Button(tr("Stop loading it"))) {
+            if (danger_button(tr("Load it anyway..."))) app.ask_load_anyway(i);
+        } else if (button(tr("Stop loading it"))) {
             app.stop_loading(i);
         }
     }
     void draw_revoked_result(size_t i) override {
         if (app.revoked_entry_.empty() || app.revoked_entry_ != mui::entry_key(app.plugins_->model, i)) return;
-        mui::banner("revoked", Tone::Good, trf("{0} revoked. It won't load from the next start.", {app.revoked_name_}));
+        ui::banner("revoked", Tone::Good, trf("{0} revoked. It won't load from the next start.", {app.revoked_name_}));
     }
 
     // The From mods section page (design §15): Approve from the team's list.
@@ -295,8 +291,8 @@ struct ManagerApp::PluginsHost final : mui::ModsHost {
         if (const auto update = std::find_if(updates.begin(), updates.end(), [&](const CatalogPlugin* c) { return c->id == p.id; });
             update != updates.end()) {
             begin_banner("update", Tone::Info);
-            ImGui::TextUnformatted(trf("{0} is available in the Catalog.", {(*update)->version}).c_str());
-            ImGui::SameLine();
+            wrapped(trf("{0} is available in the Catalog.", {(*update)->version}).c_str());
+
             if (text_button(tr("Open the Catalog"))) app.page_ = "Catalog";
             end_banner(Tone::Info);
         }
@@ -336,7 +332,6 @@ void ManagerApp::rebuild_plugins() {
         }
     }
     setting_texts_.clear();
-    setting_edits_.clear();
     // What waits for the next start is measured against the record of the last start (ADR 0013,
     // point 8). Without one (a folder no Anvil 1.23 has started from), what the files held when the
     // Manager first read this folder, or when the game last started from it, is what is in effect: a
@@ -388,26 +383,19 @@ size_t ManagerApp::plugin_index(std::string_view id) const {
 
 void ManagerApp::draw_plugins_tab() {
     const auto& report = snapshot_->report;
-    ImGui::Spacing();
-    ImGui::BeginDisabled(read_only() || !report || !report->cannot_check.empty());
-    if (mui::tonal_button(tr("Install a plugin from a zip..."))) {
+    group("plugin-toolbar");
+    actions();
+    if (button(tr("Install a plugin from a zip..."), "primary", "add", !read_only() && report && report->cannot_check.empty())) {
         if (const auto file = pick_zip(window_)) open_zip(*file);
     }
-    ImGui::EndDisabled();
-    same_line_if_fits(mui::button_width(tr("Open the plugins folder")));
-    if (text_button(tr("Open the plugins folder"))) open_folder(game_ / "anvil" / "plugins");
-    same_line_if_fits(mui::button_width(tr("Check again")));
-    ImGui::BeginDisabled(pending_.valid());
-    if (text_button(tr("Check again"))) refresh();
-    ImGui::EndDisabled();
-    // The hint follows the buttons where it fits, else it takes the next line.
-    const char* hint = tr("You can also drop a plugin zip on this window.");
-    same_line_if_fits(ImGui::CalcTextSize(hint).x);
-    weak_wrapped(hint);
+    if (text_button(tr("Open the plugins folder"), "folder")) open_folder(game_ / "anvil" / "plugins");
+    if (button(tr("Check again"), "text", "refresh", !pending_.valid())) refresh();
+    end();
+    weak(tr("You can also drop a plugin zip on this window."));
+    end();
 
-    ImGui::Spacing();
     if (!report) {
-        banner("no-anvil", Tone::Info, tr("Anvil is not installed in this folder: no plugins load."));
+        ui::document.add("empty", tr("Anvil is not installed in this folder: no plugins load."), {}, "info", "Plugins");
         return;
     }
     if (!report->cannot_check.empty()) {
@@ -451,7 +439,7 @@ void ManagerApp::draw_plugins_tab() {
     news.failed = report->choices.anvil_toml.trusted_list && !list_requests_.optin_error.empty();
     plugins_tab_.draw_list_lines(model, host, news);
     plugins_tab_.draw_pending(model, host);
-    ImGui::Spacing();
+
     plugins_tab_.draw_panes(model, host);
 }
 
@@ -499,33 +487,45 @@ void ManagerApp::draw_setting_control(size_t i, size_t s, bool disabled) {
     }
     const mui::SettingSnap& snap = plugin.settings[s];
     const std::string key = plugin.id + "/" + setting.name;
-    (void)disabled;  // the shared row disables the control
-    // The shared fields (src/ui/setting_field.hpp) over the schema's values; the key is the Manager's own.
+    ui::document.disable(disabled);
     bool commit = false;
     switch (setting.type) {
         case SettingType::Bool: {
             bool on = value.integer != 0;
-            if (mui::flag_field(snap.label, on)) {
-                value.integer = on ? 1 : 0;
+            if (option("switch", snap.label, on)) {
+                value.integer = on ? 0 : 1;
                 commit = true;
             }
             break;
         }
         case SettingType::Int:
         case SettingType::Float: {
-            mui::NumberField field;
-            field.integer = setting.type == SettingType::Int;
-            field.has_min = setting.min.has_value();
-            field.has_max = setting.max.has_value();
-            if (setting.min) field.min = {setting.min->integer, setting.min->real};
-            if (setting.max) field.max = {setting.max->integer, setting.max->real};
-            // Step buttons: the setting's step, and 1 for a whole number without one.
-            field.step = {setting.step ? setting.step->integer : 1, setting.step ? setting.step->real : 0.0};
-            mui::Number number{value.integer, value.real};
-            if (mui::number_field(snap.label, field, number, setting_edits_, key)) {
-                value.integer = number.integer;
-                value.real = number.real;
-                commit = true;
+            const bool integer = setting.type == SettingType::Int;
+            auto& control = ui::document.add("field", snap.label, {}, integer ? "integer" : "number");
+            const auto numeric = [&](const SettingValue& v) { return integer ? std::to_string(v.integer) : value_text(setting, v); };
+            control.set("value", numeric(value));
+            if (setting.min) control.set("min", numeric(*setting.min));
+            if (setting.max) control.set("max", numeric(*setting.max));
+            control.set("step", setting.step ? numeric(*setting.step) : integer ? "1" : "any");
+            std::string edited;
+            if (!ui::document.action(true, &edited) || edited.empty()) break;
+            const char* last = edited.data() + edited.size();
+            if (integer) {
+                int64_t number = 0;
+                const auto parsed = std::from_chars(edited.data(), last, number);
+                if (parsed.ec != std::errc{} || parsed.ptr != last) break;
+                if (setting.min) number = std::max(number, setting.min->integer);
+                if (setting.max) number = std::min(number, setting.max->integer);
+                commit = value.integer != number;
+                value.integer = number;
+            } else {
+                double number = 0;
+                const auto parsed = std::from_chars(edited.data(), last, number);
+                if (parsed.ec != std::errc{} || parsed.ptr != last || !std::isfinite(number)) break;
+                if (setting.min) number = std::max(number, setting.min->real);
+                if (setting.max) number = std::min(number, setting.max->real);
+                commit = value.real != number;
+                value.real = number;
             }
             break;
         }
@@ -537,21 +537,20 @@ void ManagerApp::draw_setting_control(size_t i, size_t s, bool disabled) {
                                                            : mui::shown_option(label, option.name));
             }
             int index = static_cast<int>(value.integer);
-            if (mui::choice_field(snap.label, options, index, "?")) {
+            if (ui::select(snap.label, options, index, "?")) {
                 value.integer = index;
                 commit = true;
             }
             break;
         }
         case SettingType::String:
-            commit = mui::text_field(snap.label, value.text, setting_edits_, key);
+            commit = ui::field(snap.label, value.text);
             break;
         case SettingType::Key: {
             // The key's name as typed, until it names a key.
             std::string& text = setting_texts_[key];
             if (text.empty()) text = value.integer == 0 ? std::string() : key_name(value.integer);
-            ImGui::InputTextWithHint(snap.label.c_str(), tr("no key"), &text);
-            if (ImGui::IsItemDeactivatedAfterEdit()) {
+            if (ui::field(snap.label, text, "text", tr("no key"))) {
                 if (text.empty()) {
                     value.integer = 0;
                     commit = true;
@@ -561,12 +560,12 @@ void ManagerApp::draw_setting_control(size_t i, size_t s, bool disabled) {
                 }
             }
             if (!text.empty() && !parse_key(text)) {
-                ImGui::SameLine();
-                ImGui::TextColored(kBad, "%s", tr("not a key (e.g. Ctrl+Shift+F12)"));
+                colored_wrapped(Tone::Bad, tr("not a key (e.g. Ctrl+Shift+F12)"));
             }
             break;
         }
     }
+    ui::document.enable();
     if (commit) apply_edits(mui::set_setting(plugin, setting.name, value_text(setting, value)), mui::OnRefusal::Stop);
 }
 
@@ -589,7 +588,7 @@ void ManagerApp::keep_withdrawn(const std::string& hash) {
         failed(tr("The version was not kept"), error, std::move(retry));
         return;
     }
-    rebuild_plugins();
+    rebuild_after_draw_ = true;
 }
 
 // Saves `state` as the choices of plugin `i` (ADR 0023): its file in format
@@ -655,7 +654,6 @@ void ManagerApp::apply_edits(const std::vector<mui::Edit>& edits, mui::OnRefusal
         // A field shows the saved value again, not what was being typed into it.
         for (const mui::Edit& e : edits) {
             setting_texts_.erase(e.plugin + "/" + e.setting);
-            setting_edits_.erase(e.plugin + "/" + e.setting);
         }
         return;
     }
@@ -697,7 +695,6 @@ void ManagerApp::apply_edits(const std::vector<mui::Edit>& edits, mui::OnRefusal
         if (choice) {
             // A field shows the new value, not what was being typed into it.
             setting_texts_.erase(e.plugin + "/" + e.setting);
-            setting_edits_.erase(e.plugin + "/" + e.setting);
             if (error = choices_locked(); !error.empty()) {
                 if (!refused) show_message(tr("Nothing changed"), error);
                 refused = true;

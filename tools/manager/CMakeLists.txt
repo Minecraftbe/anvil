@@ -32,7 +32,7 @@ target_include_directories(anvil_manager_core PUBLIC src)
 # shell32, uuid: the Start menu shortcut.
 target_link_libraries(anvil_manager_core PUBLIC anvil_catalog anvil_tool anvil_versions anvil_i18n anvil_net anvil_ui_model anvil_update anvil_zip PRIVATE advapi32 wbemuuid ole32 oleaut32 shell32 uuid)
 if(MSVC)
-    target_compile_options(anvil_manager_core PRIVATE /W4 /WX)
+    target_compile_options(anvil_manager_core PRIVATE /W4 /WX $<$<CONFIG:Release>:/O1> /Gy /Gw)
 endif()
 
 # The package AnvilManager.exe carries: `cmake --install --component anvil` of
@@ -55,29 +55,32 @@ add_custom_command(
     VERBATIM)
 add_custom_target(anvil_manager_package DEPENDS ${ANVIL_MANAGER_PACKAGE})
 
-# Dear ImGui (the tag anvil-overlay pins) with the Win32 and Direct3D 11
-# backends, for the Manager's window.
-FetchContent_GetProperties(imgui)
-if(NOT imgui_SOURCE_DIR)
-    message(FATAL_ERROR "Dear ImGui sources not found (fetched by plugins/anvil-overlay)")
-endif()
-add_library(anvil_manager_imgui STATIC
-    ${imgui_SOURCE_DIR}/imgui.cpp
-    ${imgui_SOURCE_DIR}/imgui_draw.cpp
-    ${imgui_SOURCE_DIR}/imgui_tables.cpp
-    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
-    ${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp
-    ${imgui_SOURCE_DIR}/backends/imgui_impl_dx11.cpp
-    ${imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp)
-target_include_directories(anvil_manager_imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
-target_compile_definitions(anvil_manager_imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_IMPL_WIN32_DISABLE_GAMEPAD)
-set_target_properties(anvil_manager_imgui PROPERTIES COMPILE_WARNING_AS_ERROR OFF)
+# Only the SDK headers and the static loader are linked. The installed
+# Evergreen runtime supplies the browser engine, outside the game folder.
+FetchContent_Declare(webview2
+    URL https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3405.78/microsoft.web.webview2.1.0.3405.78.nupkg
+    DOWNLOAD_NAME webview2.zip
+    URL_HASH SHA256=d035807b2aaba871e8c014759626f566e96934e6ce6f0587056ee81d5228c373)
+FetchContent_MakeAvailable(webview2)
+set(WEBVIEW2_NATIVE "${webview2_SOURCE_DIR}/build/native")
+
+# Bundle at build time. Changing the web sources never requires running
+# a package manager or reconfiguring the rest of the project.
+set(ANVIL_MANAGER_UI "${CMAKE_CURRENT_BINARY_DIR}/manager-ui.zip")
+set(ANVIL_MANAGER_RC "${CMAKE_CURRENT_BINARY_DIR}/manager.rc")
 
 # The plugin catalog of this build (ADR 0002), linked in as ANVIL_CATALOG.
 set(ANVIL_MANAGER_CATALOG ${PROJECT_SOURCE_DIR}/catalog/plugins.json)
-configure_file(app/manager.rc.in ${CMAKE_CURRENT_BINARY_DIR}/manager.rc @ONLY)
-set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/manager.rc PROPERTIES
-    OBJECT_DEPENDS "${ANVIL_MANAGER_PACKAGE};${ANVIL_MANAGER_CATALOG}")
+configure_file(app/manager.rc.in "${ANVIL_MANAGER_RC}.template" @ONLY)
+add_custom_command(
+    OUTPUT "${ANVIL_MANAGER_RC}" "${ANVIL_MANAGER_UI}"
+    BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/manager.html"
+    COMMAND ${CMAKE_COMMAND} "-DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}" "-DSDK=${webview2_SOURCE_DIR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/web/embed.cmake"
+    DEPENDS web/embed.cmake web/index.html.in web/voyage.svg web/style.css web/icons.js web/app.js
+        "${ANVIL_MANAGER_RC}.template" "${ANVIL_MANAGER_PACKAGE}" "${ANVIL_MANAGER_CATALOG}" "${webview2_SOURCE_DIR}/LICENSE.txt"
+    COMMENT "Embedding the Manager's offline web interface"
+    VERBATIM)
 add_executable(anvil_manager WIN32
     app/appearance.cpp
     app/benchmark_tab.cpp
@@ -87,25 +90,24 @@ add_executable(anvil_manager WIN32
     app/manager_app.cpp
     app/pin_card.cpp
     app/plugins_tab.cpp
-    app/sidebar.cpp
     app/update_card.cpp
     app/updates_setting.cpp
     app/window_chrome.cpp
-    # The Plugins tab both apps draw; each compiles it with its own Dear ImGui.
-    ${PROJECT_SOURCE_DIR}/src/ui/plugins_view.cpp
+    app/web_view.cpp
+    app/web_host.cpp
+    app/web_plugins.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/plugins_host.cpp
-    ${PROJECT_SOURCE_DIR}/src/ui/origin_view.cpp
-    ${PROJECT_SOURCE_DIR}/src/ui/setting_field.cpp
     app/platform.cpp
     app/AnvilManager.manifest
-    ${CMAKE_CURRENT_BINARY_DIR}/manager.rc
-    ${ANVIL_CJK_FONTS_RC})
+    ${CMAKE_CURRENT_BINARY_DIR}/manager.rc)
 add_dependencies(anvil_manager anvil_manager_package)
-target_link_libraries(anvil_manager PRIVATE anvil_manager_core anvil_manager_imgui d3d11 dxgi dwrite winhttp shell32 ole32 windowscodecs dwmapi)
+target_include_directories(anvil_manager SYSTEM PRIVATE "${WEBVIEW2_NATIVE}/include")
+target_link_libraries(anvil_manager PRIVATE anvil_manager_core "${WEBVIEW2_NATIVE}/x64/WebView2LoaderStatic.lib"
+    dwrite winhttp shell32 ole32 shlwapi version dwmapi)
 set_target_properties(anvil_manager PROPERTIES OUTPUT_NAME AnvilManager)
 if(MSVC)
-    target_compile_options(anvil_manager PRIVATE /W4 /WX)
+    target_compile_options(anvil_manager PRIVATE /W4 /WX $<$<CONFIG:Release>:/O1> /Gy /Gw)
     # The manifest in app/ says asInvoker; static imports come from System32
     # only, so the Manager never loads the game folder's version.dll.
-    target_link_options(anvil_manager PRIVATE /MANIFESTUAC:NO /DEPENDENTLOADFLAG:0x800)
+    target_link_options(anvil_manager PRIVATE /MANIFESTUAC:NO /DEPENDENTLOADFLAG:0x800 $<$<CONFIG:Release>:/OPT:REF,ICF>)
 endif()

@@ -17,20 +17,12 @@
 #include "i18n/translate.hpp"
 #include "mods.hpp"
 #include "problem_report.hpp"
-#include "overview_art.hpp"
-#include "material.hpp"
-#include "sidebar.hpp"
 #include "start_menu.hpp"
 #include "ui.hpp"
 #include "ui/list_origin.hpp"
-#include "ui/log_view.hpp"
 #include "ui/origin_view.hpp"
-#include "ui/plugin_widgets.hpp"
 #include "ui/settings_order.hpp"
 #include "ui/team_list.hpp"
-
-#include <imgui.h>
-#include <misc/cpp/imgui_stdlib.h>
 
 #include <algorithm>
 #include <thread>
@@ -51,92 +43,6 @@ using i18n::N_;
 using i18n::tr;
 using i18n::trf;
 using i18n::trn;
-using ::anvil::ui::checkbox;
-using ::anvil::ui::glyph_item;
-using ::anvil::ui::kBackground;
-using ::anvil::ui::kBodyPx;
-using ::anvil::ui::kLine;
-using ::anvil::ui::kOnEmber;
-using ::anvil::ui::kText;
-using ::anvil::ui::kTextWeak;
-
-// Anvil on a scalloped Material shape, drawn at the current DPI.
-void draw_anvil_mark(ImVec2 center, float radius) {
-    auto* draw = ImGui::GetWindowDrawList();
-    const auto point = [&](float x, float y) { return ImVec2(center.x + x * radius, center.y + y * radius); };
-    for (int i = 0; i < 96; ++i) {
-        const float angle = static_cast<float>(i) * (6.2831853f / 96.0f);
-        const float r = 0.94f + 0.055f * std::cos(12.0f * angle);
-        draw->PathLineTo(point(r * std::cos(angle), r * std::sin(angle)));
-    }
-    draw->PathFillConcave(ImGui::GetColorU32(mui::kEmber));
-    const ImU32 ink = ImGui::GetColorU32(kOnEmber);
-    draw->PathLineTo(point(-0.64f, -0.28f));
-    draw->PathLineTo(point(-0.29f, -0.28f));
-    draw->PathLineTo(point(-0.29f, -0.36f));
-    draw->PathLineTo(point(0.55f, -0.36f));
-    draw->PathLineTo(point(0.55f, -0.16f));
-    draw->PathBezierCubicCurveTo(point(0.16f, -0.15f), point(0.12f, 0.13f), point(0.40f, 0.25f));
-    draw->PathLineTo(point(0.40f, 0.37f));
-    draw->PathLineTo(point(-0.36f, 0.37f));
-    draw->PathLineTo(point(-0.36f, 0.25f));
-    draw->PathBezierCubicCurveTo(point(-0.19f, 0.19f), point(-0.12f, 0.07f), point(-0.22f, -0.02f));
-    draw->PathBezierCubicCurveTo(point(-0.43f, -0.04f), point(-0.56f, -0.13f), point(-0.63f, -0.25f));
-    draw->PathFillConcave(ink);
-}
-
-// Size the illustration around the actual localised text, including large fonts.
-void overview_header(const std::string& headline, const std::string& line, Tone tone, bool show_icon, bool light_theme, bool connected) {
-    const float pad = std::round(mui::px(28));
-    const float status_width = ImGui::GetContentRegionAvail().x;
-    const float glyph = show_icon ? std::round(mui::px(30)) : 0.0f;
-    // The leading slope only reaches into the bottom padding. Give the subtitle a
-    // little more room when a modest reduction in the scene avoids a second line.
-    constexpr float occupied = 0.75f;
-    float scene = 0.0f;
-    if (status_width >= mui::px(580)) {
-        scene = std::min(status_width * 0.49f, mui::px(466));
-        const float spare = status_width - 2 * pad - glyph - ImGui::CalcTextSize(line.c_str()).x - 2.0f;
-        const float fit = std::floor(spare / occupied);
-        if (fit >= scene * 0.8f) scene = std::min(scene, fit);
-    }
-    const float text_width = std::max(mui::px(120), status_width - 2 * pad - scene * occupied);
-    const float heading = std::round(mui::px(36));
-    ImGui::PushFont(mui::g_title_font, heading);
-    const float title_height = wrapped_height(headline, text_width);
-    ImGui::PopFont();
-    auto subtitle = line;
-    break_sentences(subtitle, text_width - glyph);
-    const float content = title_height + ImGui::GetStyle().ItemSpacing.y + wrapped_height(subtitle, text_width - glyph);
-    const float height = std::ceil(std::max(scene * 0.375f, content + pad * 2));
-    const ImVec2 at = ImGui::GetCursorScreenPos();
-    const ImVec2 end(at.x + status_width, at.y + height);
-    const float corner = scene > 0 && !connected ? std::min(std::round(mui::px(28)), scene * 0.105f) : std::round(mui::px(28));
-    auto* draw = ImGui::GetWindowDrawList();
-    if (connected) {
-        // Join the header to the action surface below, including its upper corners.
-        draw->AddRectFilled({at.x, end.y - 1}, {end.x, end.y + corner}, ImGui::GetColorU32(mui::kPanel));
-    }
-    if (ImGui::IsRectVisible(at, end)) overview_landscape(*draw, at, end, scene, corner, light_theme, connected);
-    ImGui::SetCursorScreenPos({at.x + pad, at.y + std::round((height - content) * 0.5f)});
-    ImGui::BeginGroup();
-    const float right = ImGui::GetCursorPosX() + text_width;
-    ImGui::PushStyleColor(ImGuiCol_Text, mui::kTonal);
-    ImGui::PushFont(mui::g_title_font, heading);
-    mui::text_wrapped_at(headline, right);
-    ImGui::PopFont();
-    if (show_icon) {
-        mui::tone_glyph(draw, ImGui::GetCursorScreenPos(), mui::px(20), tone);
-        ImGui::Indent(glyph);
-    }
-    mui::text_wrapped_at(subtitle, right);
-    if (show_icon) ImGui::Unindent(glyph);
-    ImGui::PopStyleColor();
-    ImGui::EndGroup();
-    ImGui::SetCursorScreenPos(at);
-    ImGui::Dummy({status_width, height});
-    if (connected) ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y);
-}
 
 LocalTime local_time_now() {
     SYSTEMTIME t{};
@@ -177,17 +83,6 @@ void follow_language(const fs::path& game) {
 std::span<const cli::Problem> shown_problems(const cli::CheckReport& report) {
     const std::span<const cli::Problem> all(report.problems);
     return report.exe_build.empty() ? all.first(std::min<size_t>(all.size(), 1)) : all;
-}
-
-// `text` with its middle cut when it is wider than `width`.
-std::string fitted(const std::string& text, float width) {
-    if (ImGui::CalcTextSize(text.c_str()).x <= width) return text;
-    const std::wstring wide = widen(text);
-    for (size_t keep = wide.size(); keep > 8; --keep) {
-        const std::string cut = narrow(wide.substr(0, keep / 2) + L"..." + wide.substr(wide.size() - (keep - keep / 2)));
-        if (ImGui::CalcTextSize(cut.c_str()).x <= width) return cut;
-    }
-    return text;
 }
 
 // The game's version in a known build's id ("eu4-1.37.5-steam-win64" gives "1.37.5"); the id itself otherwise.
@@ -283,9 +178,13 @@ ManagerApp::ManagerApp(HWND window, std::optional<Package> package, std::string 
     : window_(window), package_(std::move(package)), package_error_(std::move(package_error)), exe_(own_exe_path()),
       settings_(screenshot ? screenshot_settings() : load_manager_settings()), benchmark_(window, settings_),
       screenshot_(std::move(screenshot)), relaunched_(std::move(relaunched)) {
-    const fs::path steam = steam_root_from_registry();
-    if (!steam.empty()) steam_games_ = find_steam_games(steam);
-    gog_game_ = find_gog_game();
+    // A named fixture build must not pick a different, real Steam copy
+    // or print the Windows user's local game path on its screenshots.
+    if (!screenshot_ || screenshot_->build.empty()) {
+        const fs::path steam = steam_root_from_registry();
+        if (!steam.empty()) steam_games_ = find_steam_games(steam);
+        gog_game_ = find_gog_game();
+    }
     if (game.empty() && runs_from(exe_, exe_.parent_path()) && inspect_game_folder(exe_.parent_path()).error.empty()) {
         game = exe_.parent_path();  // the copy in <EU4>\AnvilManager.exe
     }
@@ -774,7 +673,7 @@ void ManagerApp::show_work() {
     }
 }
 
-void ManagerApp::draw() {
+void ManagerApp::tick() {
     poll();
     show_work();
     if (shot_dialog_.starts_with("send-") && settled()) {
@@ -901,87 +800,43 @@ void ManagerApp::draw() {
         if (!uninstall || snapshot_->installation->installed()) start_plan(uninstall);
         shot_dialog_.clear();
     }
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->WorkPos);
-    ImGui::SetNextWindowSize(viewport->WorkSize);
-    // The window is the whole client area, so it has no border or rounded corners of its own;
-    // the sidebar and the page fill it, and the page scrolls on its own.
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, kBackground);
-    ImGui::Begin("Anvil Manager", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollbar |
-                     ImGuiWindowFlags_NoScrollWithMouse);
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar(3);
-    // The sidebar only once there is a game to start and pages to show.
+}
+
+void ManagerApp::draw() {
+    ui::document.begin();
     const bool shell = package_ && !game_.empty() && !(snapshot_ && !snapshot_->folder.error.empty());
-    if (shell) {
-        // Below about 900 px at 100 % the sidebar folds to a rail of icons, so the
-        // Plugins list and its detail keep their room (docs/ui-design-system.md, "Shell").
-        const float font = ImGui::GetFontSize();
-        const bool rail = viewport->WorkSize.x < font * 53.0f;
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, kBackground);
-        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, std::round(16 * font / kBodyPx)));
-        ImGui::BeginChild("sidebar", ImVec2(std::round(font * (rail ? 4.0f : 12.5f)), 0),
-                          ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
-        ImGui::PopStyleVar(2);
-        ImGui::PopStyleColor();
-        draw_sidebar(rail);
-        ImGui::EndChild();
-        ImGui::SameLine(0, 0);
-    }
-    const float gutter = shell ? std::round(mui::px(8)) : 0.0f;
-    ImGui::SetCursorPosY(gutter);
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, mui::kWindow);
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, shell ? mui::px(28) : 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(mui::px(20)), std::round(mui::px(18))));
-    ImGui::BeginChild("page", ImVec2(-gutter, -gutter), ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
-    ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor();
+    auto& config = ui::document.add("config", "Anvil Manager", ANVIL_VERSION);
+    config.set("lang", i18n::language_code(i18n::language()));
+    config.set("light", light_theme_);
+    config.set("accent", settings_.accent);
+    config.set("family", settings_.font->name);
+    config.set("size", settings_.font_size);
+    config.set("weight", settings_.font_weight);
+    config.set("shot", screenshot_.has_value());
+    if (shell) draw_sidebar();
+    ui::document.add("page", shell ? tr(page_.c_str()) : "Anvil Manager " ANVIL_VERSION, {}, shell ? page_ : "Welcome");
     if (!package_) {
-        ::anvil::ui::title("Anvil Manager " ANVIL_VERSION);
         banner("broken", Tone::Bad, trf("This AnvilManager.exe is broken: {0}. Download it again from {1}.", {package_error_, net::kReleasesUrl}));
     } else if (!shell) {
-        ::anvil::ui::title("Anvil Manager " ANVIL_VERSION);
         draw_first_run();
-        ImGui::Spacing();
-        if (ImGui::CollapsingHeader(tr("Appearance"))) draw_appearance();
+        details(tr("Appearance"));
+        draw_appearance();
+        end();
     } else {
         draw_page();
     }
-    ImGui::EndChild();
-    const float inset = std::round(mui::px(24));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {inset, inset});
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, mui::px(28));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
+    end();
     draw_modals();
-    ImGui::PopStyleVar(3);
-    ImGui::End();
+    // A kept version changes its origin card. Finish rendering the old
+    // snapshot first, including any controls below the card.
+    if (rebuild_after_draw_) {
+        rebuild_after_draw_ = false;
+        rebuild_plugins();
+    }
 }
 
-void ManagerApp::draw_sidebar(bool rail) {
-    const float px = ImGui::GetFontSize() / kBodyPx;
-    const float pad = std::round((rail ? 10 : 16) * px);
-    const bool compact = ImGui::GetWindowHeight() < 690.0f * px;
-    const ImGuiStyle& style = ImGui::GetStyle();
-
-    // Keep room for the navigation destinations on short windows and the rail.
-    if (!rail && ImGui::GetWindowHeight() >= 664.0f * px) {
-        const float size = std::round(36 * px);
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        const float mid = at.y + size * 0.5f;
-        draw_anvil_mark({at.x + 20 * px + size * 0.5f, mid}, size * 0.5f);
-        ImGui::PushFont(mui::g_title_font, std::round(23 * px));
-        ImGui::GetWindowDrawList()->AddText({at.x + 68 * px, std::round(mid - ImGui::GetFontSize() * 0.5f)},
-                                            ImGui::GetColorU32(kText), "Anvil Manager");
-        ImGui::PopFont();
-        ImGui::Dummy({0, size + std::round(10 * px)});
-    }
-
+void ManagerApp::draw_sidebar() {
+    group("sidebar");
     // Play EU4: the window's main action.
     const bool no_game = snapshot_ && !snapshot_->folder.error.empty();  // nothing here to start
     // It yields to the update card (Forge 2 §6.2): plain while an update is offered, runs or failed, and
@@ -989,13 +844,14 @@ void ManagerApp::draw_sidebar(bool rail) {
     const UpdateView update = update_view();
     const bool yields = update.state == UpdateState::Ready || update.state == UpdateState::Blocked ||
                         update.state == UpdateState::Running || update.state == UpdateState::Failed;
-    ImGui::SetCursorPosX(pad);
-    ImGui::BeginDisabled(running_ || no_game || benchmark_.busy() || !steam_elsewhere_.empty() ||
-                         update.state == UpdateState::Running);
     const fs::path gog_start = gog_ ? gog_program(game_) : fs::path();
     const char* play_word = running_ ? tr("EU4 is running") : tr("Play EU4");
-    const float play_width = ImGui::GetContentRegionAvail().x - pad;
-    const bool play_clicked = play_control(play_word, play_width, rail, yields, running_);
+    const std::string tip = !steam_elsewhere_.empty() ? steam_elsewhere_text()
+                            : gog_ ? tr("Opens the Paradox launcher, as GOG does. Press Play there.")
+                                   : tr("Starts the game through Steam");
+    const bool play_clicked = button(play_word, yields ? "tonal play" : "primary play", running_ ? "running" : "play",
+                                     !(running_ || no_game || benchmark_.busy() || !steam_elsewhere_.empty() ||
+                                       update.state == UpdateState::Running), tip);
     if (play_clicked) {
         const bool started = launch_game(gog_start);
         launcher_opened_ = started && gog_;
@@ -1005,43 +861,11 @@ void ManagerApp::draw_sidebar(bool rail) {
             show_message(tr("Steam did not start"), tr("Windows could not open steam://rungameid/236850. Is Steam installed?"));
         }
     }
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        const std::string tip = !steam_elsewhere_.empty() ? steam_elsewhere_text()
-                                : gog_ ? tr("Opens the Paradox launcher, as GOG does. Press Play there.")
-                                       : tr("Starts the game through Steam");
-        if (rail) {
-            ImGui::SetTooltip("%s\n%s", play_word, tip.c_str());
-        } else {
-            ImGui::SetTooltip("%s", tip.c_str());
-        }
-    }
-
-    // What waits for the player, in one line under Play (Forge 2 §6.2).
+    // What waits for the player, alongside Play.
     const mui::LookCounts look = plugins_ ? mui::look_counts(plugins_->model) : mui::LookCounts{};
-    if (!rail) {
-        const float inset = std::round(24 * px);
-        ImGui::Spacing();
-        ImGui::SetCursorPosX(inset);
-        const Tone tone = look.total() == 0 ? Tone::Good : look.bad ? Tone::Bad : Tone::Warn;
-        const float g = std::round(::anvil::ui::meta_size() * 0.9f);
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        ::anvil::ui::begin_meta();
-        const float line = ImGui::GetTextLineHeight();
-        ::anvil::ui::tone_glyph(ImGui::GetWindowDrawList(), ImVec2(at.x, at.y + std::round((line - g) * 0.5f)), g, tone);
-        ImGui::SetCursorPosX(inset + g + std::round(6 * px));
-        ImGui::PushStyleColor(ImGuiCol_Text, kTextWeak);
-        ImGui::PushTextWrapPos(ImGui::GetWindowWidth() - pad);
-        ImGui::TextWrapped("%s", look.total() == 0 ? tr("Nothing waits for you")
-                                                   : trn("{0} plugin needs a look|{0} plugins need a look",
-                                                         static_cast<long long>(look.total()))
-                                                         .c_str());
-        ImGui::PopTextWrapPos();
-        ImGui::PopStyleColor();
-        ::anvil::ui::end_meta();
-    }
-    if (!compact) ImGui::Dummy(ImVec2(0, std::round(8 * px)));
-
+    state_row(look.total() == 0 ? Tone::Good : look.bad ? Tone::Bad : Tone::Warn,
+              look.total() == 0 ? tr("Nothing waits for you")
+                                : trn("{0} plugin needs a look|{0} plugins need a look", static_cast<long long>(look.total())));
     // The pages in three groups parted by a gap: what a player uses, the tools, About.
     // While a benchmark series runs, every page but Benchmark is locked.
     // While an Anvil update runs, every page but Overview, where its card is (no series starts meanwhile).
@@ -1051,46 +875,31 @@ void ManagerApp::draw_sidebar(bool rail) {
     if (updating) page_ = "Overview";
     const size_t updates = snapshot_ ? catalog_updates_here().size() : 0;
     const size_t crashed = snapshot_ && snapshot_->last_start_crashed ? 1 : 0;
-    const auto entry = [&](NavEntry e) {
-        ImGui::BeginDisabled((locked && std::string_view(e.id) != "Benchmark") || (updating && std::string_view(e.id) != "Overview"));
-        if (nav_item(e, page_ == e.id, rail)) page_ = e.id;
-        ImGui::EndDisabled();
+    const auto entry = [&](const char* id, size_t count = 0, std::string detail = {}, const char* style = "") {
+        const bool enabled = !(locked && std::string_view(id) != "Benchmark") && !(updating && std::string_view(id) != "Overview");
+        auto& item = ui::document.add("nav", tr(id), detail, style, id);
+        item.set("selected", page_ == id);
+        if (count) item.set("count", count);
+        if (ui::document.action(enabled)) page_ = id;
     };
-    const auto gap = [&] {
-        const float space = std::round((compact ? 4 : rail ? 5 : 7) * px);
-        ImGui::Dummy({0, space});
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        const float w = ImGui::GetContentRegionAvail().x;
-        ImGui::GetWindowDrawList()->AddLine({at.x + pad, at.y}, {at.x + w - pad, at.y}, ImGui::GetColorU32(kLine));
-        ImGui::Dummy({0, space});
-    };
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, std::round(2 * px)));
-    // An Anvil update this Manager offers counts on Overview, where its card is.
-    entry({N_("Overview"), NavIcon::Overview, update.offered() ? size_t{1} : size_t{0}, false,
-           update.offered() ? trf("Anvil {0} is ready to install", {update.to}) : std::string()});
-    // What waits for the player rides on the entry (ui-guidelines §5): plugins
-    // to approve, and updates in the catalog (ADR 0006).
-    entry({N_("Plugins"), NavIcon::Plugins, look.total(), true,
-           look.total() > 0 ? trf("Plugins: {0} need approval, {1} withdrawn or harmful",
-                                  {std::to_string(look.waits), std::to_string(look.warned)})
-                            : std::string(),
-           look.bad});
-    entry({N_("Catalog"), NavIcon::Catalog, updates, false,
-           updates > 0 && rail ? std::string(tr("Catalog")) + " (" + std::to_string(updates) + ")" : std::string()});
-    gap();
-    entry({N_("Crashes"), NavIcon::Crashes, crashed, false, crashed > 0 ? std::string(tr("The game crashed last time")) : std::string()});
-    entry({N_("Benchmark"), NavIcon::Benchmark});
-    entry({N_("Log"), NavIcon::Log});
-    // Anchor preferences near the game details when the drawer has spare height.
-    const float tools_bottom = ImGui::GetWindowHeight() - std::round((rail ? 140 : 206) * px);
-    if (ImGui::GetCursorPosY() < tools_bottom) ImGui::SetCursorPosY(tools_bottom);
-    gap();
-    entry({N_("Appearance"), NavIcon::Appearance});
-    entry({N_("About"), NavIcon::About});
-    ImGui::PopStyleVar();
-
+    group("destinations");
+    entry(N_("Overview"), update.offered() ? 1 : 0,
+          update.offered() ? trf("Anvil {0} is ready to install", {update.to}) : std::string());
+    entry(N_("Plugins"), look.total(),
+          look.total() > 0 ? trf("Plugins: {0} need approval, {1} withdrawn or harmful",
+                                  {std::to_string(look.waits), std::to_string(look.warned)}) : std::string(),
+          look.bad ? "bad" : "warn");
+    entry(N_("Catalog"), updates);
+    line();
+    entry(N_("Crashes"), crashed, crashed ? std::string(tr("The game crashed last time")) : std::string(), "bad");
+    entry(N_("Benchmark"));
+    entry(N_("Log"));
+    end();
+    group("preferences");
+    entry(N_("Appearance"));
+    entry(N_("About"));
+    end();
     // The foot names the game and the installed Anvil; the game's Change... is on Overview.
-    if (rail) return;
     const std::string build = snapshot_ && snapshot_->folder.error.empty() ? snapshot_->folder.build : std::string();
     const std::string game = "EU4" + (build.empty() ? std::string() : " " + build_version(build)) + ", " + (gog_ ? "GOG" : "Steam");
     const Installation* inst = snapshot_ && snapshot_->installation ? &*snapshot_->installation : nullptr;
@@ -1099,29 +908,12 @@ void ManagerApp::draw_sidebar(bool rail) {
                                               (update.offered() ? std::string(" · ") + tr("update ready") : std::string())
                                     : inst != nullptr ? std::string(tr("Anvil is not installed"))
                                                       : std::string();
-    mui::begin_meta();
-    const float inset = std::round(28 * px);
-    const float available = ImGui::GetWindowWidth() - inset - pad;
-    const float height = ImGui::GetTextLineHeight() + (anvil_words.empty() ? 0.0f : std::round(4 * px) + wrapped_height(anvil_words, available));
-    const float bottom = ImGui::GetWindowHeight() - style.WindowPadding.y - height - std::round(12 * px);
-    if (ImGui::GetCursorPosY() < bottom) ImGui::SetCursorPosY(bottom);
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, std::round(4 * px)});
-    ImGui::SetCursorPosX(inset);
-    mui::strong_wrapped(game.c_str(), inset + available);
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", u8(game_).c_str());
-    if (!anvil_words.empty()) {
-        ImGui::SetCursorPosX(inset);
-        ImGui::PushStyleColor(ImGuiCol_Text, kTextWeak);
-        mui::text_wrapped_at(anvil_words, inset + available);
-        ImGui::PopStyleColor();
-    }
-    ImGui::PopStyleVar();
-    mui::end_meta();
+    ui::document.add("game", game, anvil_words, {}, "game").set("tip", u8(game_));
+    end();
 }
 
 void ManagerApp::draw_page() {
     draw_notices();
-    if (page_ != "Overview") ::anvil::ui::title(tr(page_.c_str()));  // Overview's headline is its title
     if (!snapshot_) {
         weak(tr("Reading the game folder..."));
         return;
@@ -1149,12 +941,11 @@ void ManagerApp::draw_page() {
 // What concerns every page: the game's build, a game that runs, a series that
 // runs. Each notice is a banner with its action inside (docs/ui-design-system.md, "Banner").
 void ManagerApp::draw_notices() {
-    const float before = ImGui::GetCursorPosY();
     if (snapshot_ && snapshot_->folder.error.empty() && snapshot_->folder.build.empty()) {
         // What happens, then the core's diagnosis: the cause with the step that fixes it,
         // and the DLLs of other programs next to eu4.exe when it names them (design §6).
         begin_banner("unknown-build", Tone::Warn);
-        ::anvil::ui::strong_wrapped(tr("Plugins that hook the game won't load with this eu4.exe."));
+        strong(tr("Plugins that hook the game won't load with this eu4.exe."));
         for (const i18n::Message& part : i18n::unknown_build_parts(snapshot_->folder.unknown_build)) {
             if (!part.empty()) wrapped(i18n::text(part));
         }
@@ -1203,43 +994,32 @@ void ManagerApp::draw_notices() {
     if (!manager_settings_error().empty()) {
         banner("settings-error", Tone::Bad, trf("The Manager's settings were not saved: {0}", {manager_settings_error()}));
     }
-    if (ImGui::GetCursorPosY() > before) ImGui::Spacing();
 }
 
 void ManagerApp::draw_first_run() {
     if (snapshot_ && !snapshot_->folder.error.empty()) {
         banner("folder-error", Tone::Bad, u8(game_) + ": " + snapshot_->folder.error + ".");
-        ImGui::Spacing();
     }
     wrapped(tr("Choose the Europa Universalis IV folder: the one with eu4.exe."));
-    ImGui::Spacing();
     // One card per copy Steam or GOG lists; the first one's Use is the view's main action.
     bool first = true;
     const auto use = [&](const char* store, const fs::path& game) {
-        ImGui::PushID(u8(game).c_str());
-        begin_surface("game");
-        const char* label = tr("Use");
-        ImGui::TextUnformatted(store);
-        ImGui::SameLine();
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - ::anvil::ui::button_width(label)));
-        if (first ? primary_button(label) : ImGui::Button(label)) choose_game(game);
+        begin_surface("game-option", store, "game");
         weak_wrapped(u8(game));
-        end_card();
+        if (button(tr("Use"), first ? "primary" : "tonal")) choose_game(game);
+        end();
         first = false;
-        ImGui::PopID();
     };
     if (!steam_games_.empty()) {
         weak(tr("Steam has the game here:"));
         for (const fs::path& game : steam_games_) use("Steam", game);
-        ImGui::Spacing();
     }
     if (gog_game_) {
         weak(tr("GOG has the game here:"));
         use("GOG", *gog_game_);
-        ImGui::Spacing();
     }
-    if (steam_games_.empty() && !gog_game_) state_row(anvil::ui::Glyph::Off, tr("Neither Steam nor GOG lists the game."), kTextWeak);
-    if (ImGui::Button(tr("Choose the folder..."))) {
+    if (steam_games_.empty() && !gog_game_) state_row(Tone::Info, tr("Neither Steam nor GOG lists the game."));
+    if (button(tr("Choose the folder..."), first ? "primary" : "tonal", "folder")) {
         if (const auto dir = pick_folder(window_, game_)) choose_game(*dir);
     }
 }
@@ -1312,9 +1092,10 @@ void ManagerApp::draw_overview_tab() {
     const std::string rolled_from = rolled_shot ? update.to : installed ? inst.rolled_back_from : std::string();
     // The adjacent setup surface carries its own icon and shares the header's outer shape.
     const bool setup = rolled_from.empty() && update.state == UpdateState::None && !nothing;
-    overview_header(headline, line, tone, installed || running_, light_theme_, setup);
-    if (!setup) ImGui::Spacing();
-
+    group(setup ? "overview-head setup" : "overview-head");
+    ui::document.add("hero", headline, line, ui::tone(tone), installed || running_ ? ui::tone(tone) : "anvil");
+    if (setup) draw_install_state();
+    end();
     // 2. After a rollback (ADR 0026 point 7), its card first.
     if (!rolled_from.empty()) draw_rollback_card(rolled_shot ? update.from : inst.current_version, rolled_from);
 
@@ -1322,7 +1103,7 @@ void ManagerApp::draw_overview_tab() {
     // of Needs a look); else installing, repairing or replacing, while there is something to do.
     if (update.state != UpdateState::None && update.state != UpdateState::Later) {
         draw_update_card(update);
-    } else if (update.state == UpdateState::None && !nothing) {
+    } else if (!setup && update.state == UpdateState::None && !nothing) {
         draw_install_state();
     }
 
@@ -1331,58 +1112,24 @@ void ManagerApp::draw_overview_tab() {
     // A row of a pane: the icon's square, a bold title, a weak line and one button at the right.
     const auto row = [&](const char* id, Tone row_tone, const std::string& row_title, const std::string& row_line, const char* action,
                          bool tonal) {
-        ImGui::PushID(id);
-        const float avail = ImGui::GetContentRegionAvail().x;
-        const float button = action != nullptr ? mui::button_width(action) : 0.0f;
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        ::anvil::ui::draw_icon_square(ImGui::GetWindowDrawList(), at, row_tone);
-        const float indent = ::anvil::ui::banner_indent();
-        ImGui::SetCursorScreenPos(ImVec2(at.x + indent, at.y));
-        ImGui::BeginGroup();
-        const float wrap = ImGui::GetCursorPosX() + std::max(mui::px(120), avail - indent - button - mui::px(16));
-        ::anvil::ui::strong_wrapped(row_title.c_str(), wrap);
-        if (!row_line.empty()) {
-            ImGui::PushStyleColor(ImGuiCol_Text, kTextWeak);
-            ::anvil::ui::text_wrapped_at(row_line, wrap);
-            ImGui::PopStyleColor();
-        }
-        ImGui::EndGroup();
-        const float bottom = std::max(ImGui::GetItemRectMax().y, at.y + ::anvil::ui::icon_square_size());
-        bool clicked = false;
-        if (action != nullptr) {
-            ImGui::SetCursorScreenPos(ImVec2(at.x + avail - button, at.y + std::round((::anvil::ui::icon_square_size() - ImGui::GetFrameHeight()) * 0.5f)));
-            clicked = tonal ? ::anvil::ui::tonal_button(action) : ImGui::Button(action);
-        }
-        ImGui::SetCursorScreenPos(ImVec2(at.x, bottom));
-        ImGui::Dummy(ImVec2(0, std::round(mui::px(6))));
-        ImGui::PopID();
-        return clicked;
+        auto& item = ui::document.add("activity", row_title, row_line, ui::tone(row_tone), ui::tone(row_tone));
+        item.set("id", id);
+        if (!action) return false;
+        item.set("cta", action);
+        item.set("tonal", tonal);
+        return ui::document.action();
     };
 
-    // 3. Three counts.
     if (installed && model != nullptr) {
-        const float gap = std::round(mui::px(12));
-        const float width = std::floor((ImGui::GetContentRegionAvail().x - gap * 2) / 3);
+        group("stats");
         const auto tile = [&](const char* id, Tone tile_tone, size_t n, const std::string& label) {
-            begin_surface(id, nullptr, width);
-            const ImVec2 at = ImGui::GetCursorScreenPos();
-            ::anvil::ui::draw_icon_square(ImGui::GetWindowDrawList(), at, tile_tone);
-            ImGui::SetCursorScreenPos(ImVec2(at.x + ::anvil::ui::banner_indent(), at.y));
-            ImGui::BeginGroup();
-            ImGui::PushFont(::anvil::ui::g_title_font, ::anvil::ui::title_size());
-            ImGui::TextUnformatted(std::to_string(n).c_str());
-            ImGui::PopFont();
-            weak_wrapped(label);
-            ImGui::EndGroup();
-            ImGui::EndChild();
+            ui::document.add("metric", std::to_string(n), label, ui::tone(tile_tone), id);
         };
         tile("count-loads", Tone::Good, loads, trn("plugin loads|plugins load", static_cast<long long>(loads)));
-        ImGui::SameLine(0, gap);
         tile("count-changes", Tone::Info, changers.size(), trn("changes the game|change the game", static_cast<long long>(changers.size())));
-        ImGui::SameLine(0, gap);
         tile("count-looks", look.total() == 0 ? Tone::Good : look.bad ? Tone::Bad : Tone::Warn, look.total(),
              trn("needs a look|need a look", static_cast<long long>(look.total())));
-        ImGui::Spacing();
+        end();
     }
 
     // 4. Needs a look: the update put aside with Not now first, then one row per plugin, with
@@ -1434,21 +1181,11 @@ void ManagerApp::draw_overview_tab() {
                 }
             }
             end_card();
-            ImGui::Spacing();
         }
     }
 
     // 5. Since last time: the last start's crash, plugin updates in the catalog, a newer Anvil.
-    begin_surface("since");
-    const auto origin = ImGui::GetCursorScreenPos();
-    const float indent = std::round(mui::px(34));
-    material::history(*ImGui::GetWindowDrawList(), {origin.x + mui::px(12), origin.y + mui::heading_size() * 0.5f},
-                      mui::px(9), ImGui::GetColorU32(kTextWeak));
-    ImGui::Indent(indent);
-    ImGui::PushFont(mui::g_title_font, mui::heading_size());
-    mui::text_wrapped(tr("Since last time"));
-    ImGui::PopFont();
-    ImGui::Unindent(indent);
+    begin_surface("since", tr("Since last time"), "history");
     bool any = false;
     if (snapshot_->last_start_crashed && !snapshot_->crashes.empty()) {
         any = true;
@@ -1485,29 +1222,12 @@ void ManagerApp::draw_overview_tab() {
             start_pin_update(false);
         }
     }
-    if (!any) {
-        const char* empty = tr("Nothing new since the last start.");
-        const float gap = std::round(mui::px(18));
-        if (indent + ImGui::GetItemRectSize().x + gap + ImGui::CalcTextSize(empty).x <= ImGui::GetContentRegionAvail().x) {
-            ImGui::SameLine(0, gap);
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::round((mui::heading_size() - ImGui::GetFontSize()) * 0.5f));
-        }
-        weak_wrapped(empty);
-    }
-    end_card();
-    ImGui::Spacing();
+    if (!any) weak(tr("Nothing new since the last start."));
+    end();
 
-    // 6. At the next start: what loads and what Anvil does first (the lines that
-    // stood above the Plugins list).
     if (installed && report) {
-        begin_surface("next-start", tr("At the next start"));
-        const auto next_row = [&](Tone row_tone, const std::string& text) {
-            const float g = std::round(ImGui::GetTextLineHeight() * 0.8f);
-            const ImVec2 at = ImGui::GetCursorScreenPos();
-            ::anvil::ui::tone_glyph(ImGui::GetWindowDrawList(), ImVec2(at.x, at.y + std::round((ImGui::GetTextLineHeight() - g) * 0.5f)), g, row_tone);
-            ImGui::SetCursorScreenPos(ImVec2(at.x + g + std::round(mui::px(10)), at.y));
-            wrapped(text);
-        };
+        begin_surface("next-start", tr("At the next start"), "play");
+        const auto next_row = [](Tone row_tone, const std::string& text) { state_row(row_tone, text); };
         if (!report->cannot_check.empty()) {
             next_row(Tone::Bad, trf("Cannot check the plugins: {0}", {report->cannot_check}));
         } else if (!report->choices.anvil_toml.enabled) {
@@ -1537,44 +1257,32 @@ void ManagerApp::draw_overview_tab() {
                                      {file.plugin}));
         }
         if (!writes.remove.empty()) next_row(Tone::Info, tr("The next start first removes approved copies that are no longer approved."));
-        ImGui::Spacing();
+
         weak_wrapped(tr("In multiplayer every player needs the same plugins that change the game."));
-        if (ImGui::Button(tr("Open Plugins"))) page_ = "Plugins";
+        if (button(tr("Open Plugins"))) page_ = "Plugins";
         end_card();
-        ImGui::Spacing();
     }
 
     // 7. Installation: the facts, then Repair..., Open the folder and, quiet at the right, Uninstall...
-    begin_surface("installation", tr("Installation"));
-    const std::string folder = u8(game_);
-    if (begin_facts("installed")) {
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(kTextWeak, "%s", tr("Game"));
-        ImGui::TableNextColumn();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(("EU4" + (build.empty() ? std::string() : " " + build_version(build)) + ", " + (gog_ ? "GOG" : "Steam")).c_str());
-        if (!build.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("eu4.exe: %s", build.c_str());
-        if (snapshot_->folder.error.empty() && build.empty()) {
-            ImGui::SameLine();
-            glyph_item(anvil::ui::Glyph::Attention);  // a build Anvil does not know: the banner above says more
+    begin_surface("installation", tr("Installation"), "folder");
+    {
+        group("facts");
+        group("fact-action");
+        fact(tr("Game"), game_words);
+        if (button(tr("Change..."), "text", "edit", !running_ && !benchmark_.busy() && !updating(), build)) {
+            if (const auto dir = pick_folder(window_, game_)) {
+                choose_game(*dir);
+                end();
+                end();
+                end();
+                return;
+            }
         }
-        ImGui::SameLine();
-        ImGui::BeginDisabled(running_ || benchmark_.busy() || updating());
-        if (text_button(tr("Change..."))) {
-            if (const auto dir = pick_folder(window_, game_)) choose_game(*dir);
-        }
-        ImGui::EndDisabled();
-        fact(tr("Folder"), folder);
+        end();
+        fact(tr("Folder"), u8(game_));
         if (inst.unwritable) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::TableNextColumn();
-            ImGui::PushStyleColor(ImGuiCol_Text, ::anvil::ui::tone_color(Tone::Warn));
-            wrapped(tr("Only an administrator can change this folder, so while EU4 runs, Anvil can't write its log "
-                       "or crash reports and can't start without plugins after failed starts."));
-            ImGui::PopStyleColor();
+            colored_wrapped(Tone::Warn, tr("Only an administrator can change this folder, so while EU4 runs, Anvil can't write its log "
+                                           "or crash reports and can't start without plugins after failed starts."));
         }
         fact("Anvil", !installed                    ? std::string("-")
                       : inst.dll_version != version ? trf("{0} · this Manager carries {1}", {inst.dll_version, version})
@@ -1583,27 +1291,15 @@ void ManagerApp::draw_overview_tab() {
         const bool kept_shot = screenshot_ && screenshot_->update == "kept";
         const std::string kept = kept_shot ? update.from : installed && !inst.previous_withdrawn ? inst.previous_version : std::string();
         if (!kept.empty()) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::TextColored(kTextWeak, "%s", tr("Kept to go back to"));
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(kept.c_str());
-            ImGui::SameLine();
-            ImGui::BeginDisabled(read_only() || running_ || updating());
-            if (text_button((trf("Go back to {0}...", {kept}) + "###go-back").c_str())) {
+            group("fact-action");
+            fact(tr("Kept to go back to"), kept);
+            if (button(trf("Go back to {0}...", {kept}), "text", "reset", !read_only() && !running_ && !updating())) {
                 ask_switch({kept, kept_shot ? update.to : inst.current_version, false});
             }
-            ImGui::EndDisabled();
+            end();
             if (!kept_shot && inst.rollback_off) {
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
-                ImGui::TableNextColumn();
-                ImGui::PushTextWrapPos(0.0f);
-                ImGui::TextColored(kTextWeak, "%s",
-                                   trf("Only an administrator can change this game folder, so Anvil doesn't go back to {0} by itself if {1} fails to start. Go back asks for administrator rights.",
-                                       {kept, inst.current_version}).c_str());
-                ImGui::PopTextWrapPos();
+                weak(trf("Only an administrator can change this game folder, so Anvil doesn't go back to {0} by itself if {1} fails to start. Go back asks for administrator rights.",
+                         {kept, inst.current_version}));
             }
         }
         fact(tr("Loader"), inst.dll == Installation::Dll::Anvil     ? tr("version.dll is in place")
@@ -1611,24 +1307,17 @@ void ManagerApp::draw_overview_tab() {
                            : inst.harmony                           ? tr("version.dll is Harmony's")
                                                                     : tr("version.dll is not Anvil's"));
         if (inst.harmony_parked && installed) {
-            // EU4 Harmony, set aside for Anvil, and the way back to it (design §2).
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::TextColored(kTextWeak, "Harmony");
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(tr("set aside"));
-            ImGui::SameLine();
-            ImGui::BeginDisabled(read_only() || running_ || updating());
-            if (text_button(tr("Switch to Harmony..."))) start_switch_to_harmony();
-            ImGui::EndDisabled();
+            group("fact-action");
+            fact("Harmony", tr("set aside"));
+            if (button(tr("Switch to Harmony..."), "text", {}, !read_only() && !running_ && !updating())) start_switch_to_harmony();
+            end();
         }
         if (report && report->cannot_check.empty()) {
             const ::anvil::ui::TeamListLine list = ::anvil::ui::team_list_line(list_requests_.state, shown_now(), ANVIL_VERSION);
             fact(tr("Team's list"), list.text + " · " +
                                         (report->choices.anvil_toml.trusted_list ? tr("Approving from it: on") : tr("Approving from it: off")));
         }
-        end_facts();
+        end();
     }
     if (inst.manager_copy) {
         if (start_menu_game_ != game_) {  // read once per game, and again after a change here
@@ -1636,7 +1325,7 @@ void ManagerApp::draw_overview_tab() {
             in_start_menu_ = link_starts(start_menu_link(), game_ / kManagerExe);
         }
         if (in_start_menu_) {
-            state_row(anvil::ui::Glyph::On, tr("Anvil Manager is in the Start menu."));
+            state_row(Tone::Good, tr("Anvil Manager is in the Start menu."));
         } else if (text_button(tr("Add to the Start menu"))) {
             std::string error;
             if (write_link(start_menu_link(), game_ / kManagerExe, error)) {
@@ -1646,30 +1335,15 @@ void ManagerApp::draw_overview_tab() {
             }
         }
     }
-    ImGui::Spacing();
-    ImGui::BeginDisabled(read_only() || nothing);
-    if (ImGui::Button(tr("Repair..."))) start_plan(false);
-    ImGui::EndDisabled();
-    if (nothing && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", tr("nothing to repair"));
-    same_line_if_fits(mui::button_width(tr("Open the folder")));
-    if (ImGui::Button(tr("Open the folder"))) open_folder(game_);
-    // Uninstalling: quiet and at the right, and asked in its dialog (with what to remove too).
-    const char* uninstall = tr("Uninstall...");
-    same_line_if_fits(mui::button_width(uninstall));
-    const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - mui::button_width(uninstall);
-    if (right > ImGui::GetCursorPosX()) ImGui::SetCursorPosX(right);
-    ImGui::BeginDisabled(read_only() || (!installed && !inst.anvil_folder && !inst.manager_copy));
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ::anvil::ui::with_alpha(::anvil::ui::kBad, 0.12f));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ::anvil::ui::with_alpha(::anvil::ui::kBad, 0.20f));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
-    ImGui::PushStyleColor(ImGuiCol_Text, ::anvil::ui::kBad);
-    if (ImGui::Button(uninstall)) start_plan(true);
-    ImGui::PopStyleColor(5);
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", tr("Without version.dll the game starts vanilla at once."));
-    end_card();
-    ImGui::Spacing();
+
+    actions();
+    if (button(tr("Repair..."), "tonal", "repair", !read_only() && !nothing, nothing ? tr("nothing to repair") : "")) start_plan(false);
+    if (button(tr("Open the folder"), "tonal", "folder")) open_folder(game_);
+    if (button(tr("Uninstall..."), "danger aside", "remove", !read_only() && (installed || inst.anvil_folder || inst.manager_copy),
+               tr("Without version.dll the game starts vanilla at once."))) start_plan(true);
+    end();
+    end();
+
     begin_surface("update-settings");
     draw_updates_block();
     end_card();
@@ -1725,18 +1399,8 @@ void ManagerApp::draw_install_state() {
         }
         break;
     }
-    begin_surface("state");
-    const auto icon = ImGui::GetCursorScreenPos();
-    const float indent = std::round(mui::px(50));
-    const float r = std::round(mui::px(18));
-    auto* draw = ImGui::GetWindowDrawList();
-    draw->AddCircleFilled({icon.x + r, icon.y + r}, r, ImGui::GetColorU32(mui::with_alpha(mui::tone_color(tone), 0.13f)));
-    const float size = mui::px(22);
-    if (tone == Tone::Info) material::info(*draw, {icon.x + r, icon.y + r}, size * 0.42f, ImGui::GetColorU32(kInfo));
-    else mui::tone_glyph(draw, {icon.x + r - size * 0.5f, icon.y + r - size * 0.5f}, size, tone);
-    ImGui::Indent(indent);
-    break_sentences(state, ImGui::GetContentRegionAvail().x);
-    wrapped(state);
+    group(std::string("install-state ") + ui::tone(tone));
+    state_row(tone, state);
     if (inst.dll != Installation::Dll::Foreign && !inst.legacy.empty()) {
         // A replace that was interrupted (M2, #541): installing finishes it.
         wrapped(trf("{0} is installed in this folder. Anvil replaces it: its files move to {1}, and "
@@ -1759,19 +1423,15 @@ void ManagerApp::draw_install_state() {
         }
         for (const auto& path : inst.differing) files.push_back(trf("{0} differs", {path}));
         for (const auto& path : inst.extra) files.push_back(trf("{0} does not belong to Anvil", {path}));
-        if (ImGui::TreeNode("files", "%s", trf("Show the files ({0})", {std::to_string(files.size())}).c_str())) {
-            for (const std::string& file : files) bullet(file);
-            ImGui::TreePop();
-        }
+        details(trf("Show the files ({0})", {std::to_string(files.size())}));
+        for (const std::string& file : files) bullet(file);
+        end();
     }
     // What installing does, then the button, which opens the dialog that lists the changes ("..." in its label).
-    mui::begin_meta();
     weak_wrapped(trf("Copies version.dll, the standard plugins ({0}) and this Manager into the game folder. Your anvil.toml, "
                      "plugins and their settings stay.",
                      {std::to_string(package_->standard_plugins.size())}));
-    mui::end_meta();
-    ImGui::Spacing();
-    ImGui::BeginDisabled(read_only());
+    ui::document.disable(read_only());
     const std::string label = !inst.legacy.empty()                 ? trf("Replace {0}...", {inst.legacy_name()})
                               : inst.dll != Installation::Dll::Anvil ? trf("Install Anvil {0}...", {version})
                               : inst.dll_version != version         ? trf("Install this Anvil {0}...", {version})
@@ -1779,31 +1439,16 @@ void ManagerApp::draw_install_state() {
     const bool unknown_dll = inst.dll == Installation::Dll::Foreign && inst.legacy.empty() && !inst.harmony;
     if (unknown_dll) checkbox(tr("Replace the other version.dll"), &replace_foreign_dll_);
     const bool nothing = inst.intact() && inst.dll_version == version && inst.manager_current;
-    ImGui::BeginDisabled(nothing || (unknown_dll && !replace_foreign_dll_));
-    const bool install = nothing ? ImGui::Button((label + "###install").c_str()) : material::install_button("###install", label.c_str());
-    if (install) start_plan(false);
-    ImGui::EndDisabled();
-    if (nothing) {
-        ImGui::SameLine();
-        weak(tr("nothing to repair"));
-    }
-    ImGui::EndDisabled();
-    const char* details = tr("Standard plugins");
-    if (ImGui::GetContentRegionAvail().x >= ImGui::GetItemRectSize().x + ImGui::CalcTextSize(details).x + mui::px(72)) {
-        ImGui::SameLine(0, mui::px(14));
-    }
-    ImGui::PushStyleColor(ImGuiCol_Text, mui::kEmber);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(mui::px(12), std::round(mui::px(12))));
-    const bool expanded = ImGui::TreeNodeEx("install-plugins", ImGuiTreeNodeFlags_FramePadding | ImGuiTreeNodeFlags_SpanLabelWidth, "%s", details);
-    ImGui::PopStyleVar();
-    ImGui::PopStyleColor();
-    if (expanded) {
-        weak_wrapped(join(package_->standard_plugins));
-        ImGui::TreePop();
-    }
-    ImGui::Unindent(indent);
-    end_card();
-    ImGui::Spacing();
+    group("actions install-cta");
+    const bool repair = inst.dll == Installation::Dll::Anvil && inst.dll_version == version;
+    if (button(label, "primary", repair ? "repair" : "download", !(nothing || (unknown_dll && !replace_foreign_dll_)))) start_plan(false);
+    if (nothing) weak(tr("nothing to repair"));
+    ui::document.enable();
+    details(tr("Standard plugins"));
+    weak_wrapped(join(package_->standard_plugins));
+    end();
+    end();
+    end();
 }
 
 mui::OriginFacts ManagerApp::shown_origin(const trusted::HashFacts& facts, const std::string& hash) const {
@@ -1827,19 +1472,18 @@ const std::string& ManagerApp::plugin_text(const fs::path& folder, const std::st
 
 void ManagerApp::draw_catalog_tab() {
     const auto& report = snapshot_->report;
+    begin_surface("catalog-intro");
     wrapped(gog_ ? tr("Plugins of the Anvil team. Install puts one in anvil/plugins.")
                  : tr("Plugins of the Anvil team. Install puts one in anvil/plugins; a plugin from the Steam Workshop comes "
                       "with its mod instead."));
     // Where the list comes from, and the link that asks GitHub again.
-    ImGui::BeginDisabled(catalog_pending_.valid());
-    if (mui::tonal_button(tr("Get the current list"))) get_current_list();
-    ImGui::EndDisabled();
+    actions();
+    if (button(tr("Get the current list"), "tonal", "refresh", !catalog_pending_.valid())) get_current_list();
     const std::string source = catalog_pending_.valid() ? tr("asking GitHub...")
                              : !catalog_fetched_ ? trf("The list of Manager {0}.", {ANVIL_VERSION})
                              : catalog_by_check_ ? tr("The list from GitHub, read with the release check.") : tr("The list from GitHub.");
-    same_line_if_fits(ImGui::CalcTextSize(source.c_str()).x);
     weak_wrapped(source);
-    mui::begin_meta();
+    end();
     if (checks_updates()) {
         weak_wrapped(tr("Anvil checks for updates, so the Manager reads this list from the anvil repository when it "
                         "starts (Updates on Overview turns it off). A plugin's zip is downloaded from its GitHub "
@@ -1848,7 +1492,7 @@ void ManagerApp::draw_catalog_tab() {
         weak_wrapped(tr("Nothing is downloaded until you click: the list from the anvil repository on GitHub, and a plugin's "
                         "zip from its GitHub release, installed only if its SHA-256 equals the list's."));
     }
-    mui::end_meta();
+    end();
     if (catalog_signature_refused_) {
         banner("refused", Tone::Bad, tr("The list from GitHub didn't pass Anvil's signature check, so it wasn't used."));
     } else if (!catalog_error_.empty()) {
@@ -1857,60 +1501,24 @@ void ManagerApp::draw_catalog_tab() {
     if (!catalog_) return;
     if (!report) banner("no-anvil", Tone::Info, tr("Install Anvil first, then its plugins."));
     if (download_pending_.valid() && download_) weak(trf("Downloading {0}...", {zip_file_name(*download_)}));
-    ImGui::Spacing();
 
     const CatalogInputs in = catalog_inputs();
     const std::string& build = in.build;
     const bool steam = !gog_;
-    const float line = ImGui::GetTextLineHeight();
-    const float radius = std::round(mui::px(22));
-    const float indent = 2 * radius + std::round(mui::px(16));
-
-    // The monogram identifies the plugin. Its corner badge carries the same
-    // status glyph as the Plugins list, independently of the initial.
+    group("catalog-grid");
     for (const CatalogPlugin& plugin : catalog_->plugins) {
         const CatalogStatus status = catalog_status(plugin, build, in.anvil_version, in.local, in.mods);
         const auto installed = Version::parse(status.installed);
         const auto pinned = Version::parse(plugin.version);
         const bool newer_installed = installed && pinned && *pinned < *installed;
         const bool problem = !status.for_build || !status.anvil_ok;
-        ImGui::PushID(plugin.id.c_str());
-        begin_surface("plugin");
-        const auto origin = ImGui::GetCursorScreenPos();
-        const ImVec2 center(origin.x + radius, origin.y + radius);
-        ImDrawList* draw = ImGui::GetWindowDrawList();
-        draw->AddCircleFilled(center, radius, ImGui::GetColorU32(mui::kSecondaryContainer));
-        const char* first = plugin.name.c_str();
-        const char* end = first + ImTextCountUtf8BytesFromChar(first, first + plugin.name.size());
-        ImGui::PushFont(mui::g_title_font, std::round(mui::px(27)));
-        const auto letter = ImGui::CalcTextSize(first, end);
-        draw->AddText({std::round(center.x - letter.x * 0.5f), std::round(center.y - letter.y * 0.5f)},
-                      ImGui::GetColorU32(mui::kTonal), first, end);
-        ImGui::PopFont();
-        const ImVec2 badge(center.x + radius * 0.78f, center.y + radius * 0.78f);
-        draw->AddCircleFilled(badge, line * 0.55f, ImGui::GetColorU32(mui::kPanel));
-        const ImVec2 at(badge.x - line * 0.5f, badge.y - line * 0.5f);
-        if (problem) {
-            anvil::ui::draw_glyph(draw, at, line, anvil::ui::Glyph::Attention);
-        } else if (status.current(plugin)) {
-            anvil::ui::draw_glyph(draw, at, line, anvil::ui::Glyph::On);
-        } else if (status.update(plugin)) {
-            anvil::ui::draw_pending_dot(draw, ImVec2(at.x + line * 0.5f, at.y + line * 0.5f), line * 0.22f);
-        } else {
-            anvil::ui::draw_glyph(draw, at, line, status.installed.empty() ? anvil::ui::Glyph::Off : anvil::ui::Glyph::On);
-        }
-        ImGui::Indent(indent);
-        ImGui::PushFont(mui::g_title_font, mui::heading_size());
-        wrapped(plugin.name);
-        ImGui::PopFont();
-        same_line_if_fits(ImGui::CalcTextSize(plugin.version.c_str()).x);
-        weak_wrapped(plugin.version);
+        begin_surface("catalog-plugin");
+        const char* status_icon = problem ? "warn" : status.update(plugin) ? "refresh" :
+                                  status.installed.empty() ? "plugin" : "good";
+        ui::document.add("identity", plugin.name, plugin.version, {}, status_icon).set("catalog", plugin.id);
         if (plugin.affects_gameplay) {
-            same_line_if_fits(mui::tag_width(tr("changes the game")));
-            tag(tr("changes the game"), true);
-            if (ImGui::IsItemHovered()) {
-                ImGui::SetTooltip("%s", tr("It changes the game. Anvil keeps it out of ironman and multiplayer games unless you allow it there."));
-            }
+            tag(tr("changes the game"), true,
+                tr("It changes the game. Anvil keeps it out of ironman and multiplayer games unless you allow it there."));
         }
         const char* code = i18n::language_code(i18n::language());
         if (!plugin.summary.empty()) wrapped(plugin.summary_in(code));
@@ -1919,17 +1527,17 @@ void ManagerApp::draw_catalog_tab() {
         // Its state: an exception in its colour, the usual in weak text.
         bool can_install = report && report->cannot_check.empty();
         if (!status.for_build) {
-            colored_wrapped(kWarn, build.empty() ? std::string(tr("It runs only on a game build Anvil knows."))
+            colored_wrapped(Tone::Warn, build.empty() ? std::string(tr("It runs only on a game build Anvil knows."))
                                                  : trf("Not made for this game's build; it runs on {0}.", {join(plugin.builds)}));
             can_install = false;
         } else if (!status.anvil_ok) {
-            colored_wrapped(kWarn, trf("It needs Anvil {0}: run the Manager of a newer Anvil first.", {plugin.anvil}));
+            colored_wrapped(Tone::Warn, trf("It needs Anvil {0}: run the Manager of a newer Anvil first.", {plugin.anvil}));
             can_install = false;
         }
         if (status.current(plugin)) {
             weak_wrapped(tr("Installed."));
         } else if (status.update(plugin)) {
-            colored_wrapped(kInfo, trf("Version {0} is installed; {1} is available.", {status.installed, plugin.version}));
+            colored_wrapped(Tone::Info, trf("Version {0} is installed; {1} is available.", {status.installed, plugin.version}));
         } else if (!status.installed.empty()) {
             weak_wrapped(trf("Version {0} is installed.", {status.installed}));
         } else {
@@ -1942,24 +1550,23 @@ void ManagerApp::draw_catalog_tab() {
         }
 
         // Its actions: Install or Update as a button, the links as text buttons.
+        actions();
         if (!status.current(plugin) && !newer_installed) {
-            ImGui::BeginDisabled(!can_install || read_only() || download_pending_.valid());
-            if (mui::tonal_button(status.installed.empty() ? tr("Install...") : tr("Update..."))) {
+            ui::document.disable(!can_install || read_only() || download_pending_.valid());
+            if (button(status.installed.empty() ? tr("Install...") : tr("Update..."), "tonal", "download")) {
                 download_ = plugin;
                 open_download_ = true;
             }
-            ImGui::EndDisabled();
-            same_line_if_fits(mui::button_width(tr("Open its page")));
+            ui::document.enable();
         }
-        if (text_button(tr("Open its page"))) open_url(plugin.page);
+        if (text_button(tr("Open its page"), "external")) open_url(plugin.page);
         if (!plugin.workshop.empty() && steam) {
-            same_line_if_fits(mui::button_width(tr("Subscribe on Steam Workshop")));
-            if (text_button(tr("Subscribe on Steam Workshop"))) open_url(plugin.workshop);
+            if (text_button(tr("Subscribe on Steam Workshop"), "external")) open_url(plugin.workshop);
         }
-        ImGui::Unindent(indent);
-        end_card();
-        ImGui::PopID();
+        end();
+        end();
     }
+    end();
 }
 
 // The footer of the Load anyway question (ADR 0016 A4).
@@ -1969,7 +1576,7 @@ std::string load_anyway_footer() {
 }
 
 void ManagerApp::draw_approve_modal() {
-    next_modal(40);
+
     // The question both apps ask (src/ui/plugins_host.hpp): the title, the card, the chips and Details (design §14).
     std::optional<mui::Confirm> question;
     if (approve_ && snapshot_ && snapshot_->report && approve_->offered().manifest) {
@@ -1989,10 +1596,10 @@ void ManagerApp::draw_approve_modal() {
         // An Anvil before 1.29 refuses a trust.toml with [[held]] and holds nothing: the approval alone loads it.
         if (!list_locked().empty()) overrule_why.clear();
     }
-    if (!begin_dialog_captioned("###approve", question ? question->title : std::string())) return;
+    if (!begin_dialog_captioned("approve", question ? question->title : std::string())) return;
     if (!question) {
-        ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
+        ui::document.dismiss();
+        ui::document.leave_dialog();
         return;
     }
     const cli::GameModPlugin& p = *approve_;
@@ -2020,8 +1627,8 @@ void ManagerApp::draw_approve_modal() {
     // under a running game, which may have loaded one of them.
     const DialogAnswer answer = mui::prompt_buttons(prompt, approve_ack_, !read_only());
     if (answer == DialogAnswer::Act && !may_write_now(tr("Nothing changed"))) {
-        ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
+        ui::document.dismiss();
+        ui::document.leave_dialog();
         approve_.reset();
         return;
     }
@@ -2052,8 +1659,8 @@ void ManagerApp::draw_approve_modal() {
                 e.done = [approved](const ElevatedResult&) { approved(); };
                 retry = std::move(e);
             }
-            ImGui::CloseCurrentPopup();
-            ImGui::EndPopup();
+            ui::document.dismiss();
+            ui::document.leave_dialog();
             approve_.reset();
             failed(tr("The plugin was not approved"), error, std::move(retry));
             refresh();
@@ -2066,12 +1673,12 @@ void ManagerApp::draw_approve_modal() {
         }
         approve_.reset();
         refresh();
-        ImGui::CloseCurrentPopup();
+        ui::document.dismiss();
     } else if (answer == DialogAnswer::Cancel) {
         approve_.reset();
-        ImGui::CloseCurrentPopup();
+        ui::document.dismiss();
     }
-    ImGui::EndPopup();
+    ui::document.leave_dialog();
 }
 
 void ManagerApp::ask_load_anyway(size_t i) {
@@ -2138,11 +1745,11 @@ void ManagerApp::stop_loading(size_t i) {
 }
 
 void ManagerApp::draw_overrule_modal() {
-    next_modal(40);
-    if (!begin_dialog_captioned("###overrule", overrule_ ? overrule_->title : std::string())) return;
+
+    if (!begin_dialog_captioned("overrule", overrule_ ? overrule_->title : std::string())) return;
     if (!overrule_) {
-        ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
+        ui::document.dismiss();
+        ui::document.leave_dialog();
         return;
     }
     const mui::PluginPrompt& prompt = overrule_->prompt;
@@ -2152,8 +1759,8 @@ void ManagerApp::draw_overrule_modal() {
     if (answer == DialogAnswer::Act) {
         const OverruleQuestion q = std::move(*overrule_);
         overrule_.reset();
-        ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
+        ui::document.dismiss();
+        ui::document.leave_dialog();
         if (const std::string locked = list_locked(); !locked.empty()) {
             failed(tr("Nothing changed"), locked);
             return;
@@ -2187,9 +1794,9 @@ void ManagerApp::draw_overrule_modal() {
     }
     if (answer == DialogAnswer::Cancel) {
         overrule_.reset();
-        ImGui::CloseCurrentPopup();
+        ui::document.dismiss();
     }
-    ImGui::EndPopup();
+    ui::document.leave_dialog();
 }
 
 void ManagerApp::draw_benchmark_tab() {
@@ -2208,10 +1815,11 @@ void ManagerApp::draw_benchmark_tab() {
 
 void ManagerApp::draw_crashes_tab() {
     const fs::path folder = game_ / "anvil" / "crashes";
-    if (text_button(tr("Open the crashes folder"))) open_folder(folder);
-    ImGui::Spacing();
+    if (button(tr("Open the crashes folder"), "tonal", "folder")) open_folder(folder);
+
     if (snapshot_->crashes.empty()) {
-        state_row(anvil::ui::Glyph::On, tr("No crash reports. When the game crashes with Anvil, a report is written here (the last 10 are kept)."));
+        ui::document.add("empty", tr("No crash reports. When the game crashes with Anvil, a report is written here (the last 10 are kept)."),
+                     {}, "good", "shield");
         return;
     }
     const auto summary = [&](const std::string& name) -> const std::optional<CrashSummary>& {
@@ -2232,51 +1840,38 @@ void ManagerApp::draw_crashes_tab() {
     }
 
     // The list, as the Plugins list draws its entries: a glyph, the time, and what crashed under it.
-    const float line = ImGui::GetTextLineHeight();
-    const float list_width = std::clamp(ImGui::GetContentRegionAvail().x * 0.34f, ImGui::GetFontSize() * 14, ImGui::GetFontSize() * 22);
-    ImGui::BeginChild("list", ImVec2(list_width, 0), ImGuiChildFlags_Borders);
+    group("panes crashes");
+    group("master");
     for (const std::string& name : snapshot_->crashes) {
         const std::optional<CrashSummary>& crash = summary(name);
-        const float pad = ImGui::GetStyle().FramePadding.y;
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        const float right = at.x + ImGui::GetContentRegionAvail().x;
-        if (::anvil::ui::list_row(("##" + name).c_str(), name == crash_selected_, 2)) {
+        if (option("entry", crash && !crash->time.empty() ? crash->time : name, name == crash_selected_,
+                   crash ? what(*crash) : std::string(tr("The report cannot be read.")), "bad")) {
             crash_selected_ = name;
             crash_text_ = read_text_file(folder / widen(name + ".txt"), 1 << 20).value_or(tr("(the report's text cannot be read)"));
         }
-        ImDrawList* draw = ImGui::GetWindowDrawList();
-        const float x = ::anvil::ui::row_text_x(at);
-        anvil::ui::draw_glyph(draw, ImVec2(::anvil::ui::row_glyph_x(at), at.y + pad), line, anvil::ui::Glyph::CannotLoad);
-        ::anvil::ui::draw_strong(draw, ImVec2(x, at.y + pad), ImGui::GetColorU32(kText),
-                                 crash && !crash->time.empty() ? crash->time.c_str() : name.c_str());
-        const std::string sub = fitted(crash ? what(*crash) : std::string(tr("The report cannot be read.")), right - x);
-        draw->AddText(ImVec2(x, at.y + pad + line), ImGui::GetColorU32(kTextWeak), sub.c_str());
     }
-    ImGui::EndChild();
-    ImGui::SameLine();
-
-    // The detail: what crashed in a banner with its actions, then the report.
-    ImGui::BeginChild("report", ImVec2(0, 0), ImGuiChildFlags_Borders);
+    end();
+    group("detail");
     if (const std::optional<CrashSummary>& crash = summary(crash_selected_)) {
         // The detail's header, as the Plugins detail names its plugin: semibold at the text's size.
-        strong(crash->time.empty() ? crash_selected_.c_str() : crash->time.c_str());
-        ImGui::Spacing();
+        heading(crash->time.empty() ? crash_selected_ : crash->time, "history");
+
         begin_banner("crash", Tone::Bad);
         wrapped(what(*crash));
         if (!crash->plugins.empty()) wrapped(trf("Plugins involved: {0}", {join(crash->plugins)}));
         if (crash->before_game_ready) weak(tr("Before the game was ready."));
-        if (!crash->issues.empty()) {
-            if (primary_button(tr("Report it to the plugin's author"))) open_url(crash->issues);
-            ImGui::SameLine();
-        }
-        if (text_button(tr("Copy the report"))) copy_to_clipboard(window_, crash_text_);
+        actions();
+        if (!crash->issues.empty() && primary_button(tr("Report it to the plugin's author"), "external")) open_url(crash->issues);
+        if (text_button(tr("Copy the report"), "copy")) copy_to_clipboard(window_, crash_text_);
+        end();
         end_banner(Tone::Bad);
-        ImGui::Spacing();
-        ::anvil::ui::code_text("##text", crash_text_, ImVec2(-1, -1));
+
+        ui::code(crash_text_);
     } else {
         banner("unreadable", Tone::Bad, tr("The report cannot be read."));
     }
-    ImGui::EndChild();
+    end();
+    end();
 }
 
 void ManagerApp::set_log_text(std::string text) {
@@ -2288,19 +1883,15 @@ void ManagerApp::draw_log_tab() {
     bool& previous = log_previous_;
     bool reload = log_text_.empty();
     // Which log, then what to do with it.
-    const char* sources[] = {tr("Last start"), tr("The start before")};
-    const bool enabled[] = {true, true};
-    const int shown = log_report_ ? -1 : previous ? 1 : 0;
-    if (const int chosen = anvil::ui::segmented("source", sources, enabled, nullptr, 2, shown, false); chosen >= 0) {
-        previous = chosen == 1;
-        reload = true;
-    }
-    same_line_if_fits(mui::button_width(tr("Reload")));
-    if (text_button(tr("Reload"))) reload = true;
-    same_line_if_fits(mui::button_width(tr("Copy")));
-    if (text_button(tr("Copy"))) copy_to_clipboard(window_, log_text_);
-    same_line_if_fits(mui::button_width(tr("Open the folder")));
-    if (text_button(tr("Open the folder"))) open_folder(game_ / "anvil");
+    actions();
+    group("segments");
+    if (option("segment", tr("Last start"), !log_report_ && !previous)) { previous = false; reload = true; }
+    if (option("segment", tr("The start before"), !log_report_ && previous)) { previous = true; reload = true; }
+    end();
+    if (text_button(tr("Reload"), "refresh")) reload = true;
+    if (text_button(tr("Copy"), "copy")) copy_to_clipboard(window_, log_text_);
+    if (text_button(tr("Open the folder"), "folder")) open_folder(game_ / "anvil");
+    end();
     if (reload) {
         log_report_ = false;
         const fs::path file = game_ / "anvil" / (previous ? "anvil.prev.log" : "anvil.log");
@@ -2311,8 +1902,8 @@ void ManagerApp::draw_log_tab() {
 
     // The problem report (issue #186): what the bug forms ask for, with private paths shortened, shown where the
     // log was so the player sees what the clipboard holds.
-    ImGui::Spacing();
-    begin_surface("report", tr("Report a problem"));
+
+    begin_surface("report", tr("Report a problem"), "Crashes");
     if (log_report_) {
         weak_wrapped(report_copied_ ? tr("The report is in the clipboard. Nothing is uploaded.")
                                     : tr("The clipboard could not be opened."));
@@ -2322,19 +1913,36 @@ void ManagerApp::draw_log_tab() {
         weak_wrapped(tr("For an issue: versions, the game build, the plugins and why one is skipped, and the end of "
                         "anvil.log, with your folders and Windows user name left out."));
     }
-    if (mui::tonal_button(tr("Copy a problem report"))) {
+    actions();
+    if (button(tr("Copy a problem report"), "tonal", "copy")) {
         set_log_text(make_problem_report());
         log_report_ = true;
         report_copied_ = copy_to_clipboard(window_, log_text_);
     }
-    same_line_if_fits(mui::button_width(tr("Open an Anvil issue")));
-    if (text_button(tr("Open an Anvil issue"))) open_url("https://github.com/happy-dwarf-team/anvil/issues/new/choose");
+
+    if (text_button(tr("Open an Anvil issue"), "external")) open_url("https://github.com/happy-dwarf-team/anvil/issues/new/choose");
+    end();
     end_card();
 
     // The lines, filtered by the level chips; the report has no levels and so no chips.
-    ImGui::Spacing();
-    anvil::ui::log_chips(log_lines_, log_filter_);
-    anvil::ui::log_lines("lines", log_lines_, log_filter_, false);
+    size_t warnings = 0, errors = 0;
+    for (const auto& entry : log_lines_) {
+        if (entry.level == ANVIL_LOG_WARNING) ++warnings;
+        if (entry.level == ANVIL_LOG_ERROR) ++errors;
+    }
+    if (!log_report_ && (warnings || errors || log_filter_.warnings || log_filter_.errors)) {
+        actions();
+        if (chip(trf("Warnings ({0})", {std::to_string(warnings)}), log_filter_.warnings)) log_filter_.warnings = !log_filter_.warnings;
+        if (chip(trf("Errors ({0})", {std::to_string(errors)}), log_filter_.errors)) log_filter_.errors = !log_filter_.errors;
+        end();
+    }
+    auto& lines = ui::document.add("log").set("lines", Json::array());
+    for (const auto& entry : log_lines_) {
+        if (!log_report_ && !log_filter_.shows(entry.level)) continue;
+        auto& item = lines.push(Json::array());
+        item.push(entry.level == ANVIL_LOG_ERROR ? "bad" : entry.level == ANVIL_LOG_WARNING ? "warn" : "");
+        item.push(std::string(entry.text));
+    }
 }
 
 std::string ManagerApp::make_problem_report() const {
@@ -2374,31 +1982,21 @@ std::string ManagerApp::make_problem_report() const {
 
 void ManagerApp::draw_about_tab() {
     begin_surface("about");
-    const auto at = ImGui::GetCursorScreenPos();
-    const float r = mui::px(34);
-    draw_anvil_mark({at.x + r, at.y + r}, r);
-    ImGui::Dummy({r * 2, r * 2});
-    ImGui::SameLine(0, std::round(mui::px(20)));
-    ImGui::BeginGroup();
-    ImGui::PushFont(mui::g_title_font, std::round(mui::px(32)));
-    mui::text_wrapped("Anvil Manager");
-    ImGui::PopFont();
-    weak(ANVIL_VERSION);
-    ImGui::EndGroup();
-    ImGui::Spacing();
+    ui::document.add("brand", "Anvil Manager", ANVIL_VERSION, {}, "anvil");
     wrapped(trf("Anvil Manager {0} installs Anvil {1}, the native plugin loader for Europa Universalis IV 1.37.5, and "
                 "manages its plugins.",
                 {ANVIL_VERSION, package_->version}));
     weak_wrapped(tr("Unofficial community project, not affiliated with Paradox Interactive. MIT License."));
-    if (mui::tonal_button(tr("Anvil on GitHub"))) open_url("https://github.com/happy-dwarf-team/anvil");
+    if (button(tr("Anvil on GitHub"), "tonal", "external")) open_url("https://github.com/happy-dwarf-team/anvil");
     end_card();
-    ImGui::Spacing();
+
     begin_surface("licenses", tr("Third-party code"));
     weak_wrapped(trf("Dear ImGui, miniz, toml++ and Zydis (MIT License). Their license texts are in "
                      "anvil/versions/{0}/docs/third-party after installing.", {ANVIL_VERSION}));
-    weak_wrapped(trf("Chinese, Japanese and Korean text uses subsets of Source Han Sans by Adobe (SIL Open Font License "
+    weak_wrapped(trf("The in-game panel displays Chinese, Japanese and Korean with subsets of Source Han Sans by Adobe (SIL Open Font License "
                      "1.1, Reserved Font Name 'Source'). The license is in anvil/versions/{0}/docs/third-party after "
                      "installing.", {ANVIL_VERSION}));
+    if (text_button("Microsoft Edge WebView2", "external")) open_url("https://developer.microsoft.com/microsoft-edge/webview2/");
     end_card();
 }
 
@@ -2643,12 +2241,12 @@ void ManagerApp::elevated(ElevatedRun run) {
 }
 
 void ManagerApp::draw_modals() {
-    if (open_plan_) ImGui::OpenPopup("###plan");
-    if (open_zip_) ImGui::OpenPopup("###zip");
-    if (open_approve_) ImGui::OpenPopup("###approve");
-    if (open_overrule_) ImGui::OpenPopup("###overrule");
-    if (open_download_) ImGui::OpenPopup("###download");
-    if (open_message_) ImGui::OpenPopup("###message");
+    if (open_plan_) ui::document.open("plan");
+    if (open_zip_) ui::document.open("zip");
+    if (open_approve_) ui::document.open("approve");
+    if (open_overrule_) ui::document.open("overrule");
+    if (open_download_) ui::document.open("download");
+    if (open_message_) ui::document.open("message");
     open_plan_ = open_zip_ = open_message_ = open_approve_ = open_download_ = open_overrule_ = false;
     draw_plan_modal();
     draw_zip_modal();
@@ -2658,42 +2256,41 @@ void ManagerApp::draw_modals() {
     draw_plugins_confirm();
     draw_switch_modal();
 
-    next_modal(36);
-    if (begin_dialog("###message", message_title_)) {
+    if (begin_dialog("message", message_title_)) {
         wrapped(message_text_);
         // [OK] [Retry as administrator]: the one that only closes first.
         const DialogAnswer answer = elevation_ ? dialog_row(tr("OK"), tr("Retry as administrator")) : dialog_row(nullptr, tr("OK"));
         if (elevation_ && answer == DialogAnswer::Act && !may_write_now(tr("Nothing changed"))) {
             // The game started since the step was refused: it is now the folder's only writer.
             elevation_.reset();
-            ImGui::CloseCurrentPopup();
+            ui::document.dismiss();
         } else if (elevation_ && answer == DialogAnswer::Act) {
             std::optional<Elevation> e = std::move(elevation_);
             elevation_.reset();
             run_as_administrator(std::move(*e));
-            ImGui::CloseCurrentPopup();
+            ui::document.dismiss();
         } else if (answer != DialogAnswer::None) {
-            ImGui::CloseCurrentPopup();
+            ui::document.dismiss();
             if (close_after_message_) close_ = true;
         }
-        ImGui::EndPopup();
+        ui::document.leave_dialog();
     }
 
     // While the step runs as administrator, Windows' question first: no
     // buttons, and the pages behind it are read-only (read_only()).
     const bool elevating = elevated_pending_.valid() || shot_elevating_;
-    if (elevating && !ImGui::IsPopupOpen("###elevating")) ImGui::OpenPopup("###elevating");
-    next_modal(36);
-    if (begin_dialog("###elevating", tr("Running as administrator"))) {
+    if (elevating && !ui::document.showing("elevating")) ui::document.open("elevating");
+
+    if (begin_dialog("elevating", tr("Running as administrator"))) {
         wrapped(tr("Only this step runs as administrator, once you answer Windows. The rest of the Manager keeps "
                    "running as you."));
-        if (!elevating) ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
+        if (!elevating) ui::document.dismiss();
+        ui::document.leave_dialog();
     }
 }
 
 void ManagerApp::draw_plan_modal() {
-    next_modal(40);
+
     // Drawn every frame, also before the first snapshot, on the first-run screen
     // and without a package: the title reads them only while a plan is shown.
     const bool shown = plan_ && package_ && snapshot_ && snapshot_->installation;
@@ -2703,25 +2300,19 @@ void ManagerApp::draw_plan_modal() {
                               : plan_->uninstall ? std::string(tr("Uninstall Anvil"))
                               : same             ? trf("Repair Anvil {0}", {package_->version})
                                                  : trf("Install Anvil {0}", {package_->version});
-    if (!begin_dialog("###plan", title)) return;
+    if (!begin_dialog("plan", title)) return;
     if (!shown) {  // no plan, or the folder read again has no installation to plan for
         plan_.reset();
-        ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
+        ui::document.dismiss();
+        ui::document.leave_dialog();
         return;
     }
-    // Keep the heading and actions in view while a long list of changes scrolls.
-    const float footer = std::round(mui::px(40)) + 2 * ImGui::GetStyle().ItemSpacing.y + ImGui::GetStyle().WindowPadding.y;
-    const float room = ImGui::GetMainViewport()->WorkSize.y - std::round(mui::px(32)) - ImGui::GetCursorPosY() - footer;
-    ImGui::SetNextWindowSizeConstraints({0, 0}, {FLT_MAX, std::max(ImGui::GetFrameHeight(), room)});
-    ImGui::BeginChild("plan-details", {0, 0}, ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize |
-                                               ImGuiChildFlags_NavFlattened);
 
     // Uninstalling asks here what goes with Anvil; each answer plans again.
     if (plan_->uninstall) {
         const Installation& now = *snapshot_->installation;
-        bool again = checkbox(tr("Remove my data too"), &remove_everything_);
-        ::anvil::ui::checkbox_note(tr("Your plugins, their settings and data, crash reports and logs."));
+        bool again = checkbox(tr("Remove my data too"), &remove_everything_,
+                              tr("Your plugins, their settings and data, crash reports and logs."));
         if (remove_everything_) {
             banner("remove-everything", Tone::Warn,
                    tr("They are deleted, not moved to the Recycle Bin: this cannot be undone. Installing Anvil again starts "
@@ -2736,7 +2327,7 @@ void ManagerApp::draw_plan_modal() {
             }
         }
         if (again) plan_->plan = plan_uninstall(*package_, now, remove_everything_, restore_backup_);
-        ImGui::Spacing();
+
     }
     const Plan& plan = plan_->plan;
     if (!plan.refused.empty()) banner("refused", Tone::Bad, plan.refused);
@@ -2746,34 +2337,32 @@ void ManagerApp::draw_plan_modal() {
         // The folder on a line of its own, wrapped at its separators; the changes
         // under it, open while they are few enough to read at once.
         weak_wrapped(trf("In {0}", {u8(game_)}));
-        ImGui::SetNextItemOpen(plan.steps.size() <= kOpenChangesUpTo, ImGuiCond_Appearing);
-        if (ImGui::TreeNode("changes", "%s", trn("{0} change|{0} changes", static_cast<long long>(plan.steps.size())).c_str())) {
-            for (const Step& step : plan.steps) bullet(i18n::format(step_text(step.kind), {step.path, step.to}));
-            ImGui::TreePop();
-        }
+        details(trn("{0} change|{0} changes", static_cast<long long>(plan.steps.size())), plan.steps.size() <= kOpenChangesUpTo);
+        for (const Step& step : plan.steps) bullet(i18n::format(step_text(step.kind), {step.path, step.to}));
+        end();
     }
-    ImGui::EndChild();
     const Installation& inst = *snapshot_->installation;
     const bool repair = inst.installed() && inst.dll_version == package_->version;
     const char* go = plan_->to_harmony ? tr("Switch") : plan_->uninstall ? tr("Uninstall") : repair ? tr("Repair") : tr("Install");
-    const DialogAnswer answer = dialog_row(tr("Cancel"), go, ActStyle::Primary, !plan.steps.empty() && plan.refused.empty() && !read_only());
+    const ActStyle style = plan_->uninstall ? ActStyle::Danger : ActStyle::Primary;
+    const DialogAnswer answer = dialog_row(tr("Cancel"), go, style, !plan.steps.empty() && plan.refused.empty() && !read_only());
     if (answer == DialogAnswer::Act) {
-        ImGui::CloseCurrentPopup();
+        ui::document.dismiss();
         run_plan();
     } else if (answer == DialogAnswer::Cancel) {
         plan_.reset();
-        ImGui::CloseCurrentPopup();
+        ui::document.dismiss();
     }
-    ImGui::EndPopup();
+    ui::document.leave_dialog();
 }
 
 void ManagerApp::draw_download_modal() {
-    next_modal(40);
+
     const std::string title = download_ ? trf("Install {0}", {download_->name}) : std::string();
-    if (!begin_dialog("###download", title)) return;
+    if (!begin_dialog("download", title)) return;
     if (!download_ || download_pending_.valid()) {
-        ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
+        ui::document.dismiss();
+        ui::document.leave_dialog();
         return;
     }
     const CatalogPlugin& plugin = *download_;
@@ -2781,15 +2370,15 @@ void ManagerApp::draw_download_modal() {
     // before anything is downloaded (design §15).
     if (const std::optional<trusted::Withdrawal> withdrawn =
             withdrawn_pin(plugin.id, plugin.version, plugin.zip.sha256, *trusted::run_copies().freshest())) {
-        ::anvil::ui::strong_wrapped(trf("Can't install {0} {1}.", {plugin.name, plugin.version}).c_str());
+        strong(trf("Can't install {0} {1}.", {plugin.name, plugin.version}).c_str());
         wrapped(withdrawn_pin_text(withdrawn->kind));
         const DialogAnswer refused = dialog_row(tr("Close"), tr("Get the current list"));
         if (refused == DialogAnswer::Act) get_current_list();
         if (refused != DialogAnswer::None) {
             download_.reset();
-            ImGui::CloseCurrentPopup();
+            ui::document.dismiss();
         }
-        ImGui::EndPopup();
+        ui::document.leave_dialog();
         return;
     }
     wrapped(trf("Download {0} ({1} MB) from {2}?", {zip_file_name(plugin), megabytes(plugin.zip.size), zip_source(plugin)}));
@@ -2799,20 +2388,20 @@ void ManagerApp::draw_download_modal() {
     const DialogAnswer answer = dialog_row(tr("Cancel"), tr("Download"));
     if (answer == DialogAnswer::Act) {
         download_pending_ = std::async(std::launch::async, download_pinned_zip, plugin);
-        ImGui::CloseCurrentPopup();
+        ui::document.dismiss();
     } else if (answer == DialogAnswer::Cancel) {
         download_.reset();
-        ImGui::CloseCurrentPopup();
+        ui::document.dismiss();
     }
-    ImGui::EndPopup();
+    ui::document.leave_dialog();
 }
 
 void ManagerApp::draw_zip_modal() {
-    next_modal(40);
-    if (!begin_dialog_captioned("###zip", tr("Install a plugin"))) return;
+
+    if (!begin_dialog_captioned("zip", tr("Install a plugin"))) return;
     if (!zip_check_) {
-        ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
+        ui::document.dismiss();
+        ui::document.leave_dialog();
         return;
     }
     const PluginZipCheck& check = *zip_check_;
@@ -2863,14 +2452,14 @@ void ManagerApp::draw_zip_modal() {
         answer = mui::prompt_buttons(prompt, zip_ack_, can_install && !read_only());
     }
     if (answer == DialogAnswer::Act) {
-        ImGui::CloseCurrentPopup();
+        ui::document.dismiss();
         install_zip();
     } else if (answer == DialogAnswer::Cancel) {
         zip_.reset();
         zip_check_.reset();
-        ImGui::CloseCurrentPopup();
+        ui::document.dismiss();
     }
-    ImGui::EndPopup();
+    ui::document.leave_dialog();
 }
 
 }  // namespace anvil::manager

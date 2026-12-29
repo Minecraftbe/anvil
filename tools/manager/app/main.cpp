@@ -1,6 +1,6 @@
 // AnvilManager.exe (design §15, issue #59): the player's installer and
 // management tool. One exe with the Anvil package of its own version in its
-// resources; Dear ImGui on Direct3D 11.
+// resources; the UI runs in a private WebView2 controller.
 //
 //   AnvilManager.exe [--game <EU4 folder>] [--updated-from <version> [--retry-elevated]]   (the last two: from the Manager it replaced)
 //   AnvilManager.exe --check-package          exit code 0 when the package and the catalog it carries are sound
@@ -13,7 +13,8 @@
 //                    [--update ready|blocked|running|done|newer|later|pin-ready|pin-running|pin-cancelled|
 //                              pin-failed-<offline|damaged|denied|disk|list>|pin-done|pin-newer|rolled|kept]
 //                    [--updates ask|off|notify|auto]
-//                    [--width <px>] [--height <px>]
+//                    [--width <px>] [--height <px>] [--theme <id>] [--accent <id>]
+//                    [--font <family>] [--font-size <px>] [--weight <value>]
 //       ADR 0013, point 13: draws each tab (or only <name>) in a hidden window,
 //       writes <dir>/<tab>.png and exits; it reads the folder and writes nothing
 //       else. --build takes a fixture's eu4.exe for that game build; --origin gives the
@@ -27,32 +28,24 @@
 #include "core/playset.hpp"
 #include "core/trusted_list.hpp"
 #include "elevation.hpp"
-#include "i18n/cjk_font.hpp"
 #include "i18n/message.hpp"
 #include "i18n/translate.hpp"
 #include "manager_app.hpp"
 #include "net/https.hpp"
 #include "platform.hpp"
 #include "ui.hpp"
-#include "ui/fonts.hpp"
-#include "ui/imgui_colors.hpp"
+#include "web_host.hpp"
 #include "window_chrome.hpp"
 
 #include <windows.h>
-#include <d3d11.h>
-#include <dwmapi.h>
 #include <objbase.h>
 #include <shellapi.h>
-#include <wincodec.h>
 #include <windowsx.h>
-
-#include <imgui.h>
-#include <imgui_impl_dx11.h>
-#include <imgui_impl_win32.h>
 
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cstdio>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -60,240 +53,48 @@
 #include <string>
 #include <vector>
 
-extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
-
 namespace {
 
 using namespace anvil::manager;
 namespace fs = std::filesystem;
 
-struct Graphics {
-    ID3D11Device* device = nullptr;
-    ID3D11DeviceContext* context = nullptr;
-    IDXGISwapChain* swap_chain = nullptr;
-    ID3D11RenderTargetView* target = nullptr;
-    bool occluded = false;
-    UINT resize_width = 0;
-    UINT resize_height = 0;
-
-    bool create(HWND window) {
-        DXGI_SWAP_CHAIN_DESC desc{};
-        desc.BufferCount = 2;
-        desc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        desc.BufferDesc.RefreshRate.Numerator = 60;
-        desc.BufferDesc.RefreshRate.Denominator = 1;
-        desc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
-        desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-        desc.OutputWindow = window;
-        desc.SampleDesc.Count = 1;
-        desc.Windowed = TRUE;
-        desc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
-        const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0};
-        D3D_FEATURE_LEVEL level{};
-        HRESULT result = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, levels, 2,
-                                                       D3D11_SDK_VERSION, &desc, &swap_chain, &device, &level, &context);
-        if (FAILED(result)) {  // no GPU driver (a CI runner, a VM): the software rasterizer
-            result = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, levels, 2,
-                                                   D3D11_SDK_VERSION, &desc, &swap_chain, &device, &level, &context);
-        }
-        if (FAILED(result)) return false;
-        create_target();
-        return true;
-    }
-    void create_target() {
-        ID3D11Texture2D* back = nullptr;
-        if (SUCCEEDED(swap_chain->GetBuffer(0, IID_PPV_ARGS(&back)))) {
-            device->CreateRenderTargetView(back, nullptr, &target);
-            back->Release();
-        }
-    }
-    void release_target() {
-        if (target != nullptr) target->Release();
-        target = nullptr;
-    }
-    ~Graphics() {
-        release_target();
-        if (swap_chain != nullptr) swap_chain->Release();
-        if (context != nullptr) context->Release();
-        if (device != nullptr) device->Release();
-    }
-};
-
-Graphics* g_graphics = nullptr;
 ManagerApp* g_app = nullptr;
+web::Host* g_host = nullptr;
 float g_scale = 1.0f;
-bool g_fonts_dirty = true;
-anvil::i18n::Language g_fonts_language = anvil::i18n::Language::English;  // the atlas's
-
-// A font of Windows mapped read-only for the process, as the overlay maps
-// them: the atlas reads its glyphs from the view, and the file is not copied
-// into memory. Null when it cannot be opened.
-struct MappedFont {
-    const void* view = nullptr;
-    int size = 0;
-};
-
-MappedFont map_system_font(const fs::path& path) {
-    static std::vector<std::pair<fs::path, MappedFont>> mapped;
-    for (const auto& [p, font] : mapped) {
-        if (p == path) return font;
-    }
-    MappedFont font;
-    const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file != INVALID_HANDLE_VALUE) {
-        LARGE_INTEGER size{};
-        if (GetFileSizeEx(file, &size) && size.QuadPart > 0 && size.QuadPart < INT_MAX) {
-            if (const HANDLE mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr)) {
-                font.view = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
-                if (font.view != nullptr) font.size = static_cast<int>(size.QuadPart);
-                CloseHandle(mapping);
-            }
-        }
-        CloseHandle(file);
-    }
-    mapped.emplace_back(path, font);
-    return font;
-}
-
-void load_fonts(float scale, const ManagerFont& family, int weight) {
-    ImGuiIO& io = ImGui::GetIO();
-    io.Fonts->Clear();
-    wchar_t windows[MAX_PATH] = {};
-    GetWindowsDirectoryW(windows, MAX_PATH);
-    const fs::path fonts = fs::path(windows) / "Fonts";
-    // Chinese, Japanese and Korean: the language's font, merged into each Latin
-    // one (i18n/cjk_font.hpp). ImGui rasterizes a glyph when a text first needs it.
-    g_fonts_language = anvil::i18n::language();
-    const anvil::i18n::FontData cjk = anvil::i18n::cjk_font(g_fonts_language);
-    // Plugins' translations and the catalog's (design §5.4) use characters
-    // Anvil's subset lacks: the language's font of Windows covers them.
-    const wchar_t* system = nullptr;
-    switch (g_fonts_language) {
-    case anvil::i18n::Language::SimplifiedChinese: system = L"msyh.ttc"; break;
-    case anvil::i18n::Language::TraditionalChinese: system = L"msjh.ttc"; break;
-    case anvil::i18n::Language::Japanese: system = L"YuGothR.ttc"; break;
-    case anvil::i18n::Language::Korean: system = L"malgun.ttf"; break;
-    default: break;
-    }
-    const MappedFont mapped = cjk.size > 0 && system != nullptr ? map_system_font(fonts / system) : MappedFont{};
-    // The bundled subset is regular only. Prefer a system bold face for heavier text.
-    MappedFont heavy;
-    if (weight > 400 && cjk.size > 0) {
-        switch (g_fonts_language) {
-        case anvil::i18n::Language::SimplifiedChinese: heavy = map_system_font(fonts / L"msyhbd.ttc"); break;
-        case anvil::i18n::Language::TraditionalChinese: heavy = map_system_font(fonts / L"msjhbd.ttc"); break;
-        case anvil::i18n::Language::Japanese: heavy = map_system_font(fonts / L"YuGothB.ttc"); break;
-        case anvil::i18n::Language::Korean: heavy = map_system_font(fonts / L"malgunbd.ttf"); break;
-        default: break;
-        }
-    }
-    const auto merge_windows = [&](ImFont* font, float size, const MappedFont& source) {
-        if (font == nullptr || source.view == nullptr) return;
-        ImFontConfig windows_font;
-        windows_font.MergeMode = true;
-        windows_font.DstFont = font;
-        windows_font.FontDataOwnedByAtlas = false;  // the mapped view
-        windows_font.OversampleH = 1;
-        windows_font.PixelSnapH = true;
-        io.Fonts->AddFontFromMemoryTTF(const_cast<void*>(source.view), source.size, size, &windows_font);
-    };
-    const auto add = [&](const FontFile& file, float size, bool weighted = true) {
-        ImFont* font = anvil::ui::add_font(*io.Fonts, fonts / file.path, size, scale, {}, file.index);
-        if (weighted) merge_windows(font, size, heavy);
-        anvil::ui::merge_cjk(*io.Fonts, font, size, scale, cjk);
-        merge_windows(font, size, mapped);
-        return font;
-    };
-    // The type scale (docs/ui-forge-2.md §4): body 19 px. Since ImGui 1.92 a font
-    // draws at any size, so the semibold one is loaded once at the body's size and
-    // drawn at the title's, the heading's and the names' sizes (forge_widgets.hpp).
-    float body = std::round(anvil::ui::kBodyPx * scale);
-    const FontFile& face = weight == 700 ? family.bold : weight == 600 ? family.semibold : family.regular;
-    const bool available = add(face, body) != nullptr || (weight != 400 && add(family.regular, body) != nullptr);
-    if (!available) {
-        ImFont* fallback = anvil::ui::add_text_font(*io.Fonts, fonts, body, scale, cjk);
-        merge_windows(fallback, body, mapped);
-    }
-    anvil::ui::g_body_size = body;
-    const auto& titles = available ? family : default_ui_font;
-    anvil::ui::g_title_font = add(weight > 400 ? titles.bold : titles.semibold, body);
-    // Logs and crash reports: Consolas at 16 px, or the text's font.
-    anvil::ui::g_mono_font = add({L"consola.ttf"}, std::round(16.0f * scale), false);
-    anvil::ui::use_anvil_style();
-    ImGui::GetStyle().FrameRounding = 18;
-    ImGui::GetStyle().ChildRounding = 22;
-    ImGui::GetStyle().ScaleAllSizes(scale);
-    ImGui::GetStyle().FontSizeBase = body;
-}
-
-bool is_button_message(UINT message) {
-    switch (message) {
-    case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK:
-    case WM_RBUTTONDOWN: case WM_RBUTTONUP: case WM_RBUTTONDBLCLK:
-    case WM_MBUTTONDOWN: case WM_MBUTTONUP: case WM_MBUTTONDBLCLK:
-    case WM_XBUTTONDOWN: case WM_XBUTTONUP: case WM_XBUTTONDBLCLK:
-        return true;
-    default:
-        return false;
-    }
-}
-
-// Posted mouse input (issue #106): automated tests post WM_MOUSEMOVE and the
-// button messages to the window without moving the cursor. The Win32 backend
-// would lose such a position at once: its TrackMouseEvent sends WM_MOUSELEAVE
-// as soon as the real cursor is outside the window, and without tracking it
-// reads GetCursorPos every frame while the window is in front. A posted
-// message shows itself by a cursor position (GetMessagePos) that is not the
-// one in lParam; while the last mouse message was posted, the leave is kept
-// from ImGui, so the position stays until the real mouse comes back.
-bool g_posted_pointer = false;
-
-bool is_posted(HWND window, LPARAM lparam) {
-    POINT at{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
-    ClientToScreen(window, &at);
-    const DWORD cursor = GetMessagePos();
-    return at.x != GET_X_LPARAM(cursor) || at.y != GET_Y_LPARAM(cursor);
-}
-
-// Returns true when the message is not for ImGui.
-bool filter_mouse(HWND window, UINT message, LPARAM lparam) {
-    if (ImGui::GetCurrentContext() == nullptr) return false;
-    if (message == WM_MOUSELEAVE) return g_posted_pointer;
-    if (message != WM_MOUSEMOVE && !is_button_message(message)) return false;
-    const bool posted = is_posted(window, lparam);
-    if (g_posted_pointer && !posted) {
-        // The real mouse is back. The posted move's tracking ended in the leave
-        // ImGui did not get, so its leaving is tracked again here.
-        TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, window, 0};
-        TrackMouseEvent(&track);
-    }
-    g_posted_pointer = posted;
-    // A button message carries the position of the click; ImGui gets it before
-    // the button, so a click lands there even without a move before it. A real
-    // click has the position of its last move anyway.
-    if (is_button_message(message)) {
-        ImGui::GetIO().AddMousePosEvent(static_cast<float>(GET_X_LPARAM(lparam)), static_cast<float>(GET_Y_LPARAM(lparam)));
-    }
-    return false;
-}
+bool g_preview = false;
 
 LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (filter_mouse(window, message, lparam)) return 0;
-    if (ImGui_ImplWin32_WndProcHandler(window, message, wparam, lparam)) return 1;
+    // Preserve posted pointer input for UI tests (#106). Real input goes
+    // straight to the embedded child. Never post outside this window tree.
+    if (!g_preview && g_host && g_host->ready &&
+        (message == WM_MOUSEMOVE || (message >= WM_LBUTTONDOWN && message <= WM_MBUTTONDBLCLK))) {
+        POINT p{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+        HWND target = window;
+        while (const HWND child = ChildWindowFromPointEx(target, p, CWP_SKIPINVISIBLE | CWP_SKIPDISABLED | CWP_SKIPTRANSPARENT)) {
+            if (child == target) break;
+            MapWindowPoints(target, child, &p, 1);
+            target = child;
+        }
+        if (target != window) PostMessageW(target, message, wparam, MAKELPARAM(p.x, p.y));
+        return 0;
+    }
     switch (message) {
     case WM_SIZE:
-        if (g_graphics != nullptr && wparam != SIZE_MINIMIZED) {
-            g_graphics->resize_width = LOWORD(lparam);
-            g_graphics->resize_height = HIWORD(lparam);
-        }
+        if (g_host) g_host->resize();
+        return 0;
+    case WM_MOVE:
+        if (g_host) g_host->moved();
+        break;
+    case WM_SETFOCUS:
+        if (g_host) g_host->focus();
         return 0;
     case WM_SETTINGCHANGE:
     case WM_THEMECHANGED:
         if (g_app) g_app->refresh_theme();
         break;
     case WM_DPICHANGED: {
+        if (g_preview) return 0;
         g_scale = HIWORD(wparam) / 96.0f;
-        g_fonts_dirty = true;
         const RECT* suggested = reinterpret_cast<const RECT*>(lparam);
         SetWindowPos(window, nullptr, suggested->left, suggested->top, suggested->right - suggested->left,
                      suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -312,7 +113,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
         const HDROP drop = reinterpret_cast<HDROP>(wparam);
         wchar_t path[MAX_PATH * 4] = {};
         if (DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0) > 0 && DragQueryFileW(drop, 0, path, static_cast<UINT>(std::size(path))) > 0 &&
-            g_app != nullptr) {
+            !g_preview && g_app != nullptr && !ui::document.modal()) {
             g_app->dropped(path);
         }
         DragFinish(drop);
@@ -342,6 +143,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
 // release check).
 int check_package() {
     std::string error;
+    if (!web::check_document()) return 1;
     if (!load_embedded_catalog(error)) return 1;
     const auto package = load_embedded_package(error);
     if (!package) return 1;
@@ -364,63 +166,6 @@ int check_package() {
     return product && product->name == "Anvil" && product->version == ANVIL_VERSION ? 0 : 1;
 }
 
-// The back buffer as a PNG, through WIC; false when any step fails.
-bool write_png(Graphics& graphics, const fs::path& file) {
-    ID3D11Texture2D* back = nullptr;
-    if (FAILED(graphics.swap_chain->GetBuffer(0, IID_PPV_ARGS(&back)))) return false;
-    D3D11_TEXTURE2D_DESC desc{};
-    back->GetDesc(&desc);
-    desc.Usage = D3D11_USAGE_STAGING;
-    desc.BindFlags = 0;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-    desc.MiscFlags = 0;
-    ID3D11Texture2D* staging = nullptr;
-    bool ok = SUCCEEDED(graphics.device->CreateTexture2D(&desc, nullptr, &staging));
-    std::vector<uint8_t> pixels;
-    if (ok) {
-        graphics.context->CopyResource(staging, back);
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        ok = SUCCEEDED(graphics.context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped));
-        if (ok) {
-            // RGBA to opaque BGRA, the PNG encoder's own format.
-            pixels.resize(static_cast<size_t>(desc.Width) * desc.Height * 4);
-            for (UINT y = 0; y < desc.Height; ++y) {
-                const auto* row = static_cast<const uint8_t*>(mapped.pData) + static_cast<size_t>(y) * mapped.RowPitch;
-                uint8_t* out = pixels.data() + static_cast<size_t>(y) * desc.Width * 4;
-                for (UINT x = 0; x < desc.Width; ++x) {
-                    out[x * 4 + 0] = row[x * 4 + 2];
-                    out[x * 4 + 1] = row[x * 4 + 1];
-                    out[x * 4 + 2] = row[x * 4 + 0];
-                    out[x * 4 + 3] = 255;
-                }
-            }
-            graphics.context->Unmap(staging, 0);
-        }
-        staging->Release();
-    }
-    back->Release();
-    if (!ok) return false;
-
-    IWICImagingFactory* factory = nullptr;
-    IWICStream* stream = nullptr;
-    IWICBitmapEncoder* encoder = nullptr;
-    IWICBitmapFrameEncode* frame = nullptr;
-    WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
-    ok = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) &&
-         SUCCEEDED(factory->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(file.c_str(), GENERIC_WRITE)) &&
-         SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) &&
-         SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) && SUCCEEDED(encoder->CreateNewFrame(&frame, nullptr)) &&
-         SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->SetSize(desc.Width, desc.Height)) &&
-         SUCCEEDED(frame->SetPixelFormat(&format)) && format == GUID_WICPixelFormat32bppBGRA &&
-         SUCCEEDED(frame->WritePixels(desc.Height, desc.Width * 4, static_cast<UINT>(pixels.size()), pixels.data())) &&
-         SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit());
-    if (frame != nullptr) frame->Release();
-    if (encoder != nullptr) encoder->Release();
-    if (stream != nullptr) stream->Release();
-    if (factory != nullptr) factory->Release();
-    return ok;
-}
-
 // The screenshot mode's options (the top of this file).
 struct ShotOptions {
     fs::path out;
@@ -434,6 +179,8 @@ struct ShotOptions {
     std::string update;   // ManagerApp::Screenshot::update
     std::string updates;  // ManagerApp::Screenshot::updates
     std::vector<fs::path> team_lists;  // copies of the team's list, offered in order as if fetched (--team-list)
+    std::string theme, accent, font;
+    int font_size = 19, weight = 400;
     int scale = 100;
     int width = 1280;  // the window's width at 100 % (docs/ui-forge-2.md §4): a narrower one shows the sidebar's rail
     int height = 840;  // its height at 100 %: a taller one shows a long list whole
@@ -489,6 +236,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         if (args[i] == L"--staged" && i + 1 < args.size()) relaunched.staged = anvil::narrow(args[++i]);
         if (args[i] == L"--team-list" && i + 1 < args.size()) shot_options().team_lists.push_back(args[++i]);
         if (args[i] == L"--scale" && i + 1 < args.size()) shot_options().scale = std::max(50, _wtoi(args[++i].c_str()));
+        if (args[i] == L"--theme" && i + 1 < args.size()) shot_options().theme = anvil::narrow(args[++i]);
+        if (args[i] == L"--accent" && i + 1 < args.size()) shot_options().accent = anvil::narrow(args[++i]);
+        if (args[i] == L"--font" && i + 1 < args.size()) shot_options().font = anvil::narrow(args[++i]);
+        if (args[i] == L"--font-size" && i + 1 < args.size()) shot_options().font_size = _wtoi(args[++i].c_str());
+        if (args[i] == L"--weight" && i + 1 < args.size()) shot_options().weight = _wtoi(args[++i].c_str());
         if (args[i] == L"--width" && i + 1 < args.size()) shot_options().width = std::max(720, _wtoi(args[++i].c_str()));
         if (args[i] == L"--height" && i + 1 < args.size()) shot_options().height = std::max(480, _wtoi(args[++i].c_str()));
         // The Manager's own language, which every later choice of it honours. Not
@@ -543,6 +295,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             get_dpi(monitor, 0, &dpi_x, &dpi_y);
         }
     }
+    g_preview = shot.has_value();
     g_scale = shot ? shot->scale / 100.0f : dpi_x / 96.0f;
     // The screenshot mode's window is a hidden popup: its client area is the whole window.
     const HWND window = CreateWindowExW(0, window_class.lpszClassName, L"Anvil Manager", shot ? WS_POPUP : WS_OVERLAPPEDWINDOW,
@@ -551,37 +304,22 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     if (window == nullptr) return 1;
     if (!shot) g_scale = GetDpiForWindow(window) / 96.0f;
 
-    Graphics graphics;
-    if (!graphics.create(window)) {
-        MessageBoxW(window, anvil::widen(anvil::i18n::tr("Direct3D 11 is not available on this computer.")).c_str(),
-                    L"Anvil Manager", MB_ICONERROR);
-        return 1;
-    }
-    g_graphics = &graphics;
-    if (!shot) {
-        anvil::manager::ui::style_caption(window);
-        DragAcceptFiles(window, TRUE);
-        ShowWindow(window, show);
-        UpdateWindow(window);
-    }
-
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO();
-    io.IniFilename = nullptr;  // no imgui.ini next to the exe
-    io.LogFilename = nullptr;
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    ImGui_ImplWin32_Init(window);
-    ImGui_ImplDX11_Init(graphics.device, graphics.context);
-
     std::optional<ManagerApp::Screenshot> screenshot;
     if (shot) screenshot = ManagerApp::Screenshot{shot->build, shot->origin, shot->list, shot->ask_releases, shot->update,
                                                          shot->updates};
     auto app = std::make_unique<ManagerApp>(window, std::move(package), package_error, game, screenshot,
                                             shot ? ManagerApp::Relaunched{} : relaunched);
     g_app = app.get();
-    int loaded_font_size = 0, loaded_weight = 0;
-    const ManagerFont* loaded_family = nullptr;
+    if (shot) app->preview_appearance(shot->theme, shot->accent, shot->font, shot->font_size, shot->weight);
+    app->apply_accent();
+    auto host = std::make_shared<web::Host>();
+    g_host = host.get();
+    host->start(window, shot ? g_scale : 0.0, ui::caption_surface(app->light_theme()));
+    if (!shot) {
+        DragAcceptFiles(window, TRUE);
+        ShowWindow(window, show);
+        UpdateWindow(window);
+    }
 
     // The screenshot mode: the tabs to draw, each given frames to settle after
     // the folder is read; 60 s at most for the whole.
@@ -600,87 +338,93 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     }
     const auto shot_started = std::chrono::steady_clock::now();
     size_t shot_index = 0;
-    int shot_frames = 0;
-    int shot_failed = 0;
-
+    bool capturing = false;
+    int exit_code = 0;
     bool done = false;
+    auto next_poll = shot_started;
+    auto painted_at = shot_started;
+    std::int64_t last_paint = 0;
     while (!done) {
         MSG message;
         while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
-            if (message.message == WM_QUIT) done = true;
-        }
-        if (done) break;
-        if (graphics.occluded && graphics.swap_chain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED) {
-            // Minimized or covered: no frame, but the taskbar button still follows a series.
-            app->show_work();
-            Sleep(10);
-            continue;
-        }
-        graphics.occluded = false;
-        if (graphics.resize_width != 0 && graphics.resize_height != 0) {
-            graphics.release_target();
-            graphics.swap_chain->ResizeBuffers(0, graphics.resize_width, graphics.resize_height, DXGI_FORMAT_UNKNOWN, 0);
-            graphics.resize_width = graphics.resize_height = 0;
-            graphics.create_target();
-        }
-        const bool reload = g_fonts_dirty || g_fonts_language != anvil::i18n::language() ||
-                            loaded_weight != app->font_weight() || loaded_font_size != app->font_size() || loaded_family != app->font_family();
-        if (reload) {
-            ImGui_ImplDX11_InvalidateDeviceObjects();
-            loaded_font_size = app->font_size();
-            loaded_weight = app->font_weight();
-            loaded_family = app->font_family();
-            load_fonts(g_scale * (loaded_font_size / anvil::ui::kBodyPx), *loaded_family, loaded_weight);
-            g_fonts_dirty = false;
-        }
-        app->apply_accent(reload);
-
-        ImGui_ImplDX11_NewFrame();
-        ImGui_ImplWin32_NewFrame();
-        ImGui::NewFrame();
-        app->draw();
-        ImGui::Render();
-        const float clear[4] = {anvil::ui::kBackground.x, anvil::ui::kBackground.y, anvil::ui::kBackground.z, 1.0f};
-        graphics.context->OMSetRenderTargets(1, &graphics.target, nullptr);
-        graphics.context->ClearRenderTargetView(graphics.target, clear);
-        ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
-        if (shot) {
-            // Five frames after the folder is read: tab bars, child sizes and wrapping settle.
-            // A dialog's dimming fades in over about 0.2 s of frame time: half a second of frames for it.
-            shot_frames = app->settled() ? shot_frames + 1 : 0;
-            if (!shot->dialog.empty()) Sleep(16);
-            if (shot_frames >= (shot->dialog.empty() ? 5 : 30)) {
-                // "zip:<file>" names the shot after the dialog, not the file.
-                const std::string dialog = shot->dialog.empty() ? std::string() : "-" + lower(shot->dialog.substr(0, shot->dialog.find(':')));
-                const fs::path file = shot->out / anvil::widen(lower(shot_tabs[shot_index]) + dialog + ".png");
-                if (!write_png(graphics, file)) ++shot_failed;
-                shot_frames = 0;
-                if (++shot_index == shot_tabs.size()) break;
-                app->show_tab(shot_tabs[shot_index]);
-            }
-            if (std::chrono::steady_clock::now() - shot_started > std::chrono::seconds(60)) {
-                shot_failed = 100;
+            if (message.message == WM_QUIT) {
+                done = true;
                 break;
             }
-            graphics.swap_chain->Present(0, 0);
-            continue;
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
         }
-        graphics.occluded = graphics.swap_chain->Present(1, 0) == DXGI_STATUS_OCCLUDED;
-        if (app->should_close()) DestroyWindow(window);
+        if (done) break;
+        const auto now = std::chrono::steady_clock::now();
+        if (FAILED(host->result) || ((!host->ready || shot) && now - shot_started > std::chrono::seconds(60))) {
+            exit_code = 1;
+            if (shot) {
+                std::fprintf(stderr, "WebView2 0x%08lx (ready=%d, painted=%lld): %s\n",
+                             static_cast<unsigned long>(host->result), host->ready ? 1 : 0, host->painted, host->diagnostic.c_str());
+            } else {
+                const std::wstring error = anvil::widen(anvil::i18n::tr(
+                    "Anvil Manager could not open the window. Install or repair Microsoft Edge WebView2 Runtime, then try again."));
+                MessageBoxW(window, error.c_str(), L"Anvil Manager", MB_ICONERROR);
+            }
+            break;
+        }
+        if (capturing && !host->capturing) {
+            if (++shot_index == shot_tabs.size()) break;
+            capturing = false;
+            app->show_tab(shot_tabs[shot_index]);
+            next_poll = now;
+        }
+        if (host->ready && !capturing && (host->request || host->dropped || now >= next_poll)) {
+            app->tick();
+            app->apply_accent();
+            if (host->dropped) {
+                if (!ui::document.modal()) app->dropped(*host->dropped);
+                host->dropped.reset();
+            }
+            app->draw();
+            bool changed = ui::document.publish();
+            if (host->request) {
+                if (!changed && ui::document.accept(*host->request)) {
+                    app->draw();
+                    ui::document.finish_action();
+                    app->apply_accent();
+                    app->draw();
+                    ui::document.publish();
+                }
+                host->request.reset();
+                changed = true;
+            }
+            if (changed) host->send(ui::document.message());
+            if (app->should_close()) {
+                DestroyWindow(window);
+                continue;
+            }
+            next_poll = now + std::chrono::milliseconds(shot ? 40 : app->updating() ? 80 : 250);
+        }
+        if (shot && !capturing && app->settled() && host->painted > 0 && host->painted == ui::document.revision()) {
+            if (last_paint != host->painted) {
+                last_paint = host->painted;
+                painted_at = now;
+            } else if (now - painted_at >= std::chrono::milliseconds(100)) {
+                const std::string suffix = shot->dialog.empty() ? "" : "-" + lower(shot->dialog.substr(0, shot->dialog.find(':')));
+                host->capture(shot->out / anvil::widen(lower(shot_tabs[shot_index]) + suffix + ".png"));
+                capturing = true;
+            }
+        }
+        MsgWaitForMultipleObjectsEx(0, nullptr, shot ? 16 : 60, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
     }
 
+    g_host = nullptr;
+    host.reset();
     g_app = nullptr;
     // A catalog or release check, a plugin download or a report upload may still
     // run on a worker thread, and the app's futures wait for it: end them, so the
     // process does not stay on without a window until a slow transfer is done.
     anvil::net::cancel_all();
     app.reset();
-    ImGui_ImplDX11_Shutdown();
-    ImGui_ImplWin32_Shutdown();
-    ImGui::DestroyContext();
-    g_graphics = nullptr;
+    if (IsWindow(window)) DestroyWindow(window);
+    UnregisterClassW(window_class.lpszClassName, instance);
+    DeleteObject(window_class.hbrBackground);
     CoUninitialize();
-    return shot_failed == 0 ? 0 : 1;
+    return exit_code;
 }

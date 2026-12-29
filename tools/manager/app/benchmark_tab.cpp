@@ -6,9 +6,6 @@
 #include "i18n/translate.hpp"
 #include "ui.hpp"
 
-#include <imgui.h>
-#include <misc/cpp/imgui_stdlib.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -50,22 +47,6 @@ std::string text_of(const Json& v) {
 // `one` and `many` hold {0} for the number.
 std::string plural(int64_t n, const char* forms) { return i18n::trn(forms, n); }
 
-// Chips that wrap at the end of the line.
-void chip(const std::string& label, const ImVec4& color, bool& first, float right_edge) {
-    const ImGuiStyle& style = ImGui::GetStyle();
-    const float width = ImGui::CalcTextSize(label.c_str()).x + style.FramePadding.x * 2;
-    if (!first) {
-        const float right = ImGui::GetItemRectMax().x + style.ItemSpacing.x + width;
-        if (right < right_edge) ImGui::SameLine();
-    }
-    first = false;
-    ImGui::PushStyleColor(ImGuiCol_Text, color);
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_Button));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_Button));
-    ImGui::Button(label.c_str());
-    ImGui::PopStyleColor(3);
-}
-
 const char* phase_words(RunPhase phase) {
     switch (phase) {
     case RunPhase::Starting: return tr("Starting eu4.exe");
@@ -101,39 +82,16 @@ void dot_strip(const Json& warm, const std::string& without, const std::string& 
     const double pad = std::max(500.0, (hi - lo) * 0.08);
     lo -= pad;
     hi += pad;
-    const float label_w = std::max(ImGui::CalcTextSize(without.c_str()).x, ImGui::CalcTextSize(with.c_str()).x) + 12;
-    const float row_h = ImGui::GetTextLineHeight() * 1.6f;
-    const float width = std::max(200.0f, ImGui::GetContentRegionAvail().x);
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    const float x0 = origin.x + label_w, x1 = origin.x + width - 8;
-    const auto x_of = [&](double ms) { return x0 + static_cast<float>((ms - lo) / (hi - lo)) * (x1 - x0); };
-    const ImU32 weak_color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-    // Without the plugin in the weak text's colour, with it in ember: Forge's tokens, not colours of their own.
-    const ImU32 colors[2] = {ImGui::GetColorU32(::anvil::ui::kTextWeak), ImGui::GetColorU32(::anvil::ui::kEmber)};
-    int row = 0;
+    auto& graph = ui::document.add("chart", without, with);
+    graph.set("lo", lo);
+    graph.set("hi", hi);
+    graph.set("first", seconds(lo + pad));
+    graph.set("last", seconds(hi - pad));
+    auto& series = graph.set("series", Json::array());
     for (const char* arm : {"without", "with"}) {
-        const float y = origin.y + row_h * (static_cast<float>(row) + 0.5f);
-        draw->AddText(ImVec2(origin.x, y - ImGui::GetTextLineHeight() / 2), ImGui::GetColorU32(ImGuiCol_Text),
-                      row == 0 ? without.c_str() : with.c_str());
-        const Json& a = warm[arm];
-        if (a["min_ms"].is_number()) {
-            draw->AddLine(ImVec2(x_of(a["min_ms"].as_number()), y), ImVec2(x_of(a["max_ms"].as_number()), y), colors[row], 2.0f);
-            const float m = x_of(a["median_ms"].as_number());
-            draw->AddLine(ImVec2(m, y - row_h * 0.38f), ImVec2(m, y + row_h * 0.38f), colors[row], 2.5f);
-        }
-        for (const Json& t : a["times_ms"].items()) draw->AddCircleFilled(ImVec2(x_of(t.as_number()), y), 4.5f, colors[row]);
-        ++row;
+        auto& row = series.push(Json::object());
+        for (const char* field : {"min_ms", "max_ms", "median_ms", "times_ms"}) row.set(field, warm[arm][field]);
     }
-    const float axis_y = origin.y + row_h * 2 + 2;
-    draw->AddLine(ImVec2(x0, axis_y), ImVec2(x1, axis_y), weak_color);
-    for (const double ms : {lo + pad, hi - pad}) {
-        const std::string label = seconds(ms);
-        const float x = x_of(ms);
-        draw->AddLine(ImVec2(x, axis_y), ImVec2(x, axis_y + 4), weak_color);
-        draw->AddText(ImVec2(x - ImGui::CalcTextSize(label.c_str()).x / 2, axis_y + 5), weak_color, label.c_str());
-    }
-    ImGui::Dummy(ImVec2(width, row_h * 2 + ImGui::GetTextLineHeight() + 10));
 }
 
 // The start at a 1-based position of the report, or a null value: a kept
@@ -170,17 +128,12 @@ void BenchmarkTab::draw(const BenchmarkContext& context) {
         reset();
     }
     poll(context);
-    // On the page's own background, as the other pages are.
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));
-    ImGui::BeginChild("benchmark");
-    ImGui::PopStyleColor();
     switch (screen_) {
     case Screen::Setup: draw_setup(context); break;
     case Screen::Running: draw_running(); break;
     case Screen::Result: draw_result(); break;
     case Screen::Preview: draw_preview(); break;
     }
-    ImGui::EndChild();
 }
 
 void BenchmarkTab::check(const BenchmarkContext& context) {
@@ -191,19 +144,22 @@ void BenchmarkTab::check(const BenchmarkContext& context) {
 }
 
 void BenchmarkTab::draw_setup(const BenchmarkContext& context) {
-    ImGui::Spacing();
+    group("benchmark-intro", {}, {}, "Benchmark");
     wrapped(tr("The start-up benchmark measures how long EU4 takes to start on this computer without a plugin and "
                "with it. EU4 starts again and again, without the plugin and with it, and each start quits by itself. "
                "Nothing in your saves, mods or anvil.toml changes."));
-    ImGui::Spacing();
+    end();
+
     if (context.report == nullptr || !context.report->cannot_check.empty()) {
-        banner("no-anvil", Tone::Info, tr("Install Anvil on the Overview page first: the benchmark runs with Anvil and its plugins."));
+        ui::document.add("empty", tr("Install Anvil on the Overview page first: the benchmark runs with Anvil and its plugins."),
+                         {}, "info", "Benchmark");
         draw_kept(context);
         return;
     }
     const std::vector<ComparablePlugin> plugins = comparable_plugins(*context.report);
     if (plugins.empty()) {
-        banner("no-plugin", Tone::Info, tr("No plugin to compare: turn one on, or approve one, on the Plugins page."));
+        ui::document.add("empty", tr("No plugin to compare: turn one on, or approve one, on the Plugins page."),
+                         {}, "info", "Benchmark");
         draw_kept(context);
         return;
     }
@@ -219,115 +175,81 @@ void BenchmarkTab::draw_setup(const BenchmarkContext& context) {
 
     begin_surface("setup");
     // The series' two choices as facts: the plugin compared and the warm starts it needs with and without it.
-    if (begin_facts("series")) {
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(::anvil::ui::kTextWeak, "%s", tr("Compare"));
-        ImGui::TableNextColumn();
-        ImGui::SetNextItemWidth(std::min(ImGui::GetFontSize() * 16, ImGui::GetContentRegionAvail().x));
-        if (ImGui::BeginCombo("##compare", plugin_.c_str())) {
-            for (const ComparablePlugin& p : plugins) {
-                const std::string name = p.id + " " + p.version;
-                const std::string label = p.source == "workshop" ? trf("{0} (Workshop)", {name}) : name;
-                if (ImGui::Selectable(label.c_str(), p.id == plugin_)) plugin_ = p.id;
-            }
-            ImGui::EndCombo();
-        }
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(::anvil::ui::kTextWeak, "%s", tr("Valid warm starts"));
-        ImGui::TableNextColumn();
-        const std::string labels[] = {std::to_string(kTargets[0]), std::to_string(kTargets[1]), std::to_string(kTargets[2])};
-        const char* names[] = {labels[0].c_str(), labels[1].c_str(), labels[2].c_str()};
-        const bool enabled[] = {true, true, true};
-        const int current = static_cast<int>(std::find(std::begin(kTargets), std::end(kTargets), target_) - std::begin(kTargets));
-        if (const int chosen = ::anvil::ui::segmented("target", names, enabled, nullptr, 3, current, false); chosen >= 0) {
-            target_ = kTargets[chosen];
-        }
-        const auto duration = trf("each without and with the plugin; about {0} starts in all, about {1} minutes",
-                                   {std::to_string(2 * target_), std::to_string((2 * target_ * kSecondsPerStart + 59) / 60)});
-        same_line_if_fits(ImGui::CalcTextSize(duration.c_str()).x);
-        weak_wrapped(duration);
-        end_facts();
+    group("benchmark-fields");
+    std::vector<std::string> labels;
+    int index = 0;
+    for (const auto& p : plugins) {
+        if (plugin_ == p.id) index = static_cast<int>(labels.size());
+        const std::string name = p.id + " " + p.version;
+        labels.push_back(p.source == "workshop" ? trf("{0} (Workshop)", {name}) : name);
     }
-
+    if (ui::select(tr("Compare"), labels, index)) plugin_ = plugins[static_cast<size_t>(index)].id;
+    group("target", tr("Valid warm starts"));
+    group("segments");
+    for (const int count : kTargets) {
+        if (option("segment", std::to_string(count), count == target_)) target_ = count;
+    }
+    end();
+    weak(trf("each without and with the plugin; about {0} starts in all, about {1} minutes",
+             {std::to_string(2 * target_), std::to_string((2 * target_ * kSecondsPerStart + 59) / 60)}));
+    end();
+    end();
+    line();
     // The checks as states: each problem with its glyph and what fixes it, then
     // the checks that pass in one line, which unfolds (ui-guidelines §2: the usual is quiet).
-    ImGui::Spacing();
-    ::anvil::ui::heading(tr("Before the series"));
+
+    heading(tr("Before the series"), "check");
     size_t passing = 0;
     for (const SetupCheck& c : checks_) {
         if (c.ok) {
             ++passing;
             continue;
         }
-        state_row(c.blocks ? ::anvil::ui::Glyph::CannotLoad : ::anvil::ui::Glyph::Attention, c.text);
-        state_note(c.fix);
+        state_row(c.blocks ? Tone::Bad : Tone::Warn, c.text);
+        weak(c.fix);
     }
     if (passing > 0) {
         const std::string passed = passing == checks_.size()
                                        ? i18n::trn("Ready: {0} check passes.|Ready: all {0} checks pass.", static_cast<long long>(passing))
                                        : i18n::trn("{0} other check passes.|{0} other checks pass.", static_cast<long long>(passing));
-        state_row(::anvil::ui::Glyph::On, passed);
-        ImGui::Indent(ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemInnerSpacing.x * 2);
-        if (ImGui::TreeNode("passed", "%s", tr("Show them"))) {
-            for (const SetupCheck& c : checks_) {
-                if (c.ok) ::anvil::ui::state_row(::anvil::ui::Glyph::On, c.text, ::anvil::ui::kTextWeak);
-            }
-            ImGui::TreePop();
+        state_row(Tone::Good, passed);
+        details(tr("Show them"));
+        for (const SetupCheck& c : checks_) {
+            if (c.ok) state_row(Tone::Good, c.text);
         }
-        ImGui::Unindent(ImGui::GetTextLineHeight() + ImGui::GetStyle().ItemInnerSpacing.x * 2);
+        end();
     }
-    ImGui::Spacing();
+
     wrapped(tr("Please leave the computer alone while the series runs. Keyboard and mouse use is recorded next to "
                "each start and shown with the result."));
-    ImGui::Spacing();
-    ImGui::BeginDisabled(!checks_pass(checks_) || checks_.empty());
-    if (primary_button(tr("Start the series"))) start(context);
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (text_button(tr("Check again"))) check(context);
+    actions();
+    ui::document.disable(!checks_pass(checks_) || checks_.empty());
+    if (primary_button(tr("Start the series"), "play")) start(context);
+    ui::document.enable();
+
+    if (text_button(tr("Check again"), "refresh")) check(context);
+    end();
     end_card();
     draw_kept(context);
 }
 
 void BenchmarkTab::draw_kept(const BenchmarkContext& context) {
     if (!kept_) kept_ = kept_reports(benchmarks_dir(context.game));
-    ImGui::Spacing();
-    ::anvil::ui::section(trf("Kept reports ({0})", {std::to_string(kept_->size())}).c_str());
-    if (text_button(tr("Open the folder"))) open_folder(benchmarks_dir(context.game));
+
+    begin_surface("kept", trf("Kept reports ({0})", {std::to_string(kept_->size())}), "history");
+    if (text_button(tr("Open the folder"), "folder")) open_folder(benchmarks_dir(context.game));
     if (kept_->empty()) {
         weak_wrapped(tr("No reports yet. Each series keeps its report here; the last 10 are kept."));
+        end();
         return;
     }
-    const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp;
-    if (!ImGui::BeginTable("kept", 5, flags)) return;
-    ImGui::TableSetupColumn(tr("Finished"));
-    ImGui::TableSetupColumn(tr("Compared"));
-    ImGui::TableSetupColumn(tr("Series"));
-    ImGui::TableSetupColumn(tr("Sent"), ImGuiTableColumnFlags_WidthFixed);
-    ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed);
-    ImGui::TableHeadersRow();
+    group("table");
+    cells({tr("Finished"), tr("Compared"), tr("Series"), tr("Sent"), ""}, true);
     for (const KeptReport& k : *kept_) {
-        ImGui::PushID(k.name.c_str());
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        ImGui::TextUnformatted(k.name.c_str());
-        ImGui::TableNextColumn();
-        ImGui::TextUnformatted(k.readable ? (k.compared + " " + k.version).c_str() : tr("(not readable)"));
-        ImGui::TableNextColumn();
-        ImGui::TextUnformatted(!k.readable ? "" : k.state == "complete" ? tr("complete") : tr("stopped"));
-        // The reason in words; the table keeps one word.
-        if (k.readable && k.state != "complete" && !k.stop_reason.empty() && ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("%s", stop_reason_text(k.stop_reason).c_str());
-        }
-        ImGui::TableNextColumn();
-        ImGui::TextUnformatted(k.sent ? tr("sent") : "");
-        ImGui::TableNextColumn();
-        ImGui::BeginDisabled(!k.readable);
-        if (text_button(tr("Open"))) {
+        cells({k.name, k.readable ? k.compared + " " + k.version : tr("(not readable)"),
+               !k.readable ? "" : k.state == "complete" ? tr("complete") : tr("stopped"), k.sent ? tr("sent") : ""});
+        if (button(tr("Open"), "text cell", "external", k.readable,
+                   k.readable && k.state != "complete" && !k.stop_reason.empty() ? stop_reason_text(k.stop_reason) : "")) {
             std::string error;
             const auto text = read_text_file(k.file, 1 << 20);
             if (auto doc = text ? parse_json(*text, error) : std::nullopt) {
@@ -337,10 +259,9 @@ void BenchmarkTab::draw_kept(const BenchmarkContext& context) {
                 report_text_ = *text;  // exactly the bytes kept
             }
         }
-        ImGui::EndDisabled();
-        ImGui::PopID();
     }
-    ImGui::EndTable();
+    end();
+    end();
 }
 
 void BenchmarkTab::start(const BenchmarkContext& context) {
@@ -516,68 +437,60 @@ void BenchmarkTab::draw_running() {
     const RunProgress& p = progress_;
     const Series& s = p.series;
     const std::string arm = arm_name(p.arm);
-    ImGui::Spacing();
+
     if (p.phase == RunPhase::Done || prepared_.valid()) {
         wrapped(tr("The series has ended. Making its report..."));
         return;
     }
     const int expected = std::max(1, s.expected_starts());
-    ImGui::TextUnformatted(trf("Start {0} of about {1}, {2}",
+    wrapped(trf("Start {0} of about {1}, {2}",
                                {std::to_string(std::max(1, p.start)), std::to_string(expected), arm_words(arm)})
                                .c_str());
-    ImGui::ProgressBar(static_cast<float>(s.rows().size()) / static_cast<float>(expected), ImVec2(-1, 0), "");
+    ui::progress(static_cast<double>(s.rows().size()) / expected);
     std::string phase = phase_words(p.phase);
     if (p.phase == RunPhase::Loading) phase += " (" + std::to_string(static_cast<int>(p.seconds)) + " s)";
     if (p.phase == RunPhase::Waiting && !p.waiting_for.empty()) phase += ": " + join(p.waiting_for);
     weak(phase);
 
-    ImGui::Spacing();
-    ImGui::TextUnformatted(tr("Valid warm starts, without and with the plugin"));
+    wrapped(tr("Valid warm starts, without and with the plugin"));
     for (const Arm a : {Arm::Without, Arm::With}) {
         const std::string label = std::to_string(s.warm(a)) + " / " + std::to_string(s.target());
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12);
-        ImGui::ProgressBar(static_cast<float>(s.warm(a)) / static_cast<float>(s.target()), ImVec2(ImGui::GetFontSize() * 12, 0),
-                           label.c_str());
-        ImGui::SameLine();
-        ImGui::TextUnformatted(arm_words(arm_name(a)).c_str());
+        ui::progress(static_cast<double>(s.warm(a)) / s.target(), arm_words(arm_name(a)) + "   " + label);
     }
-    ImGui::TextUnformatted(trf("Extra starts used: {0} / {1}", {std::to_string(s.extra_starts_used()), std::to_string(kMaxExtraStarts)}).c_str());
+    wrapped(trf("Extra starts used: {0} / {1}", {std::to_string(s.extra_starts_used()), std::to_string(kMaxExtraStarts)}).c_str());
 
     if (!s.rows().empty()) {
-        ImGui::Spacing();
-        bool first = true;
-        const float right_edge = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+
+        group("tags");
         for (const StartRow& row : s.rows()) {
             std::string label = "#" + std::to_string(row.position) + " " + (row.arm == Arm::Without ? tr("without") : tr("with"));
             if (row.time_ms) label += " " + seconds(static_cast<double>(*row.time_ms));
-            ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+            const char* style = "";
             if (!row.valid) {
                 label += std::string(" ") + tr("discarded");
-                color = kBad;
+                style = "bad";
             } else if (row.cold_class != "warm") {
                 label += " " + std::string(row.cold_class == "cold" ? tr("cold") : row.cold_class == "unclear" ? tr("unclear") : row.cold_class.c_str());
-                color = kWarn;
+                style = "warn";
             }
             if (row.input_during_start.value_or(false)) label += std::string(" ") + tr("(input)");
-            ImGui::PushID(row.position);
-            chip(label, color, first, right_edge);
-            ImGui::PopID();
+            ui::document.add("tag", label, {}, style);
         }
+        end();
     }
 
-    ImGui::Spacing();
     wrapped(tr("Please leave the computer alone until the series ends. Closing the Manager loses the series; the "
                "running start still quits by itself."));
-    ImGui::Spacing();
+
     if (p.stopping) {
         banner("stopping", Tone::Warn, tr("Stopping: this start finishes and quits cleanly, then the series ends."));
-    } else if (ImGui::Button(tr("Stop"))) {
+    } else if (button(tr("Stop"))) {
         runner_->stop();
     }
 }
 
 void BenchmarkTab::draw_result() {
-    ImGui::Spacing();
+
     if (!report_) {
         if (prepared_.valid()) {
             wrapped(tr("Making the report..."));
@@ -593,7 +506,7 @@ void BenchmarkTab::draw_result() {
     const Json& result = r["result"];
     const std::string without = arm_words("without"), with = arm_words("with");
     if (series["state"].as_string() == "complete") {
-        state_row(::anvil::ui::Glyph::On, tr("Series complete."));
+        state_row(Tone::Good, tr("Series complete."));
     } else {
         begin_banner("stopped", Tone::Warn);
         wrapped(trf("Series stopped: {0}", {stop_reason_text(series["stop_reason"].as_string())}));
@@ -605,35 +518,19 @@ void BenchmarkTab::draw_result() {
               std::to_string(result["extra_starts_used"].as_integer()), std::to_string(kMaxExtraStarts),
               std::to_string(series["target"].as_integer())}));
 
-    ::anvil::ui::section(tr("Warm starts"));
-    const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp;
-    if (ImGui::BeginTable("warm", 5, flags)) {
-        ImGui::TableSetupColumn(tr("Arm"));
-        ImGui::TableSetupColumn("n", ImGuiTableColumnFlags_WidthFixed);
-        ImGui::TableSetupColumn(tr("Median"));
-        ImGui::TableSetupColumn(tr("Min\xE2\x80\x93max"));
-        ImGui::TableSetupColumn(tr("Every time"), ImGuiTableColumnFlags_WidthStretch, 3.0f);
-        ImGui::TableHeadersRow();
-        for (const char* arm : {"without", "with"}) {
-            const Json& a = result["warm"][arm];
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(arm_words(arm).c_str());
-            ImGui::TableNextColumn();
-            ImGui::Text("%lld", static_cast<long long>(a["n"].as_integer()));
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(a["median_ms"].is_number() ? seconds(a["median_ms"].as_number()).c_str() : "-");
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(a["min_ms"].is_number()
-                                       ? (seconds(a["min_ms"].as_number()) + " \xE2\x80\x93 " + seconds(a["max_ms"].as_number())).c_str()
-                                       : "-");
-            ImGui::TableNextColumn();
-            std::vector<std::string> times;
-            for (const Json& t : a["times_ms"].items()) times.push_back(seconds(t.as_number()));
-            ImGui::TextUnformatted(join(times).c_str());
-        }
-        ImGui::EndTable();
+    begin_surface("warm", tr("Warm starts"), "Benchmark");
+    group("table");
+    cells({tr("Arm"), "n", tr("Median"), tr("Min\xE2\x80\x93max"), tr("Every time")}, true);
+    for (const char* arm : {"without", "with"}) {
+        const Json& a = result["warm"][arm];
+        std::vector<std::string> times;
+        for (const Json& t : a["times_ms"].items()) times.push_back(seconds(t.as_number()));
+        cells({arm_words(arm), std::to_string(a["n"].as_integer()),
+               a["median_ms"].is_number() ? seconds(a["median_ms"].as_number()) : "-",
+               a["min_ms"].is_number() ? seconds(a["min_ms"].as_number()) + " – " + seconds(a["max_ms"].as_number()) : "-",
+               join(times)});
     }
+    end();
     dot_strip(result["warm"], without, with);
 
     const Json& d = result["difference"];
@@ -641,40 +538,31 @@ void BenchmarkTab::draw_result() {
         const std::string line = trf("With {0}: {1}", {series["compared"]["id"].as_string(),
                                                        signed_difference(d["ms"].as_number(), d["percent"].as_number())});
         if (d["ranges_overlap"].as_bool()) {
-            ImGui::TextUnformatted(line.c_str());
-            state_row(::anvil::ui::Glyph::Attention, tr("Ranges overlap: the difference is uncertain."));
+            wrapped(line.c_str());
+            state_row(Tone::Warn, tr("Ranges overlap: the difference is uncertain."));
         } else {
-            colored_wrapped(d["ms"].as_number() < 0 ? kGood : kBad, line);
+            colored_wrapped(d["ms"].as_number() < 0 ? Tone::Good : Tone::Bad, line);
         }
     } else {
         weak(tr("No difference: it needs a valid warm start in both arms."));
     }
 
-    ::anvil::ui::section(tr("Cold starts"));
+    end();
+    begin_surface("cold", tr("Cold starts"));
     const Json& cold = result["cold"];
     if (cold["starts"].items().empty()) {
         weak(tr("No cold start in this series."));
-    } else if (ImGui::BeginTable("cold", 4, flags)) {
-        ImGui::TableSetupColumn(tr("Start"), ImGuiTableColumnFlags_WidthFixed);
-        ImGui::TableSetupColumn(tr("Arm"));
-        ImGui::TableSetupColumn(tr("Time"));
-        ImGui::TableSetupColumn(tr("Kind"));
-        ImGui::TableHeadersRow();
+    } else {
+        group("table");
+        cells({tr("Start"), tr("Arm"), tr("Time"), tr("Kind")}, true);
         for (const Json& c : cold["starts"].items()) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::Text("#%lld", static_cast<long long>(c["position"].as_integer()));
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(arm_words(c["arm"].as_string()).c_str());
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(seconds(c["time_ms"].as_number()).c_str());
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(cold_kind_text(c["kind"].as_string()).c_str());
+            cells({"#" + std::to_string(c["position"].as_integer()), arm_words(c["arm"].as_string()),
+                   seconds(c["time_ms"].as_number()), cold_kind_text(c["kind"].as_string())});
         }
-        ImGui::EndTable();
+        end();
     }
     if (cold["difference"].is_object()) {
-        ImGui::TextUnformatted(trf("Cold, with {0}: {1}", {series["compared"]["id"].as_string(),
+        wrapped(trf("Cold, with {0}: {1}", {series["compared"]["id"].as_string(),
                                                            signed_difference(cold["difference"]["ms"].as_number(),
                                                                              cold["difference"]["percent"].as_number())})
                                    .c_str());
@@ -682,7 +570,8 @@ void BenchmarkTab::draw_result() {
         weak(tr("A cold difference needs a cold start in both arms."));
     }
 
-    ::anvil::ui::section(tr("Starts that do not count"));
+    end();
+    heading(tr("Starts that do not count"));
     if (result["not_counted"].items().empty()) weak(tr("None."));
     for (const Json& n : result["not_counted"].items()) {
         const int64_t position = n["position"].as_integer();
@@ -704,12 +593,11 @@ void BenchmarkTab::draw_result() {
     for (const Json& item : result["not_measured"].items()) missing.push_back(not_measured_words(item.as_string(), without, with));
     weak_wrapped(trf("Not measured: {0}.", {join(missing)}));
 
-    ImGui::Spacing();
     if (primary_button(tr("Review the report and send..."))) screen_ = Screen::Preview;
-    ImGui::SameLine();
-    if (ImGui::Button(from_series_ ? tr("New series") : tr("Back"))) reset();
+
+    if (button(from_series_ ? tr("New series") : tr("Back"))) reset();
     if (!report_file_.empty()) {
-        ImGui::SameLine();
+
         weak(trf("Kept as {0}", {u8(report_file_.filename())}));
     }
     if (!keep_error_.empty()) banner("keep", Tone::Bad, trf("The report could not be kept: {0}", {keep_error_}));
@@ -718,12 +606,12 @@ void BenchmarkTab::draw_result() {
 void BenchmarkTab::draw_preview() {
     const Json& r = *report_;
     const Json& result = r["result"];
-    ImGui::Spacing();
-    if (text_button(tr("< Result"))) screen_ = Screen::Result;
-    ImGui::SameLine();
-    ImGui::TextUnformatted(tr("The report, exactly as it is sent"));
 
-    ::anvil::ui::section(tr("Result"));
+    if (text_button(tr("< Result"))) screen_ = Screen::Result;
+
+    wrapped(tr("The report, exactly as it is sent"));
+
+    heading(tr("Result"));
     const Json& w = result["warm"];
     std::string line;
     for (const char* arm : {"without", "with"}) {
@@ -741,7 +629,7 @@ void BenchmarkTab::draw_preview() {
          plural(static_cast<int64_t>(result["not_counted"].items().size()), N_("{0} start that does not count|{0} starts that do not count")) +
          ".");
 
-    ::anvil::ui::section(tr("Your computer"));
+    heading(tr("Your computer"));
     const Json& s = r["system"];
     wrapped(trf("{0}, {1} logical cores, {2} GB of memory", {s["cpu"].as_string(), std::to_string(s["logical_cores"].as_integer()),
                                                             std::to_string(s["ram_gb"].as_integer())}));
@@ -752,50 +640,37 @@ void BenchmarkTab::draw_preview() {
     wrapped(trf("Windows build {0}; antivirus: {1}",
                 {std::to_string(s["windows_build"].as_integer()), av.empty() ? std::string(tr("none reported")) : join(av)}));
 
-    ::anvil::ui::section(tr("Mods"));
+    heading(tr("Mods"));
     const Json& m = r["mods"];
     wrapped(trf("{0} enabled ({1} local, counted only), about {2} files and {3} MB",
                 {std::to_string(m["enabled"].as_integer()), std::to_string(m["local"].as_integer()),
                  std::to_string(m["files"].as_integer()), std::to_string(m["size_mb"].as_integer())}));
     bool include = include_ids_;
-    ImGui::BeginDisabled(sent_ || sending_.valid() || !workshop_ids_);
-    if (::anvil::ui::checkbox(tr("Include the Workshop ids of my mods"), &include)) switch_workshop_ids(include);
-    ImGui::EndDisabled();
+    ui::document.disable(sent_ || sending_.valid() || !workshop_ids_);
+    if (checkbox(tr("Include the Workshop ids of my mods"), &include)) switch_workshop_ids(include);
+    ui::document.enable();
     if (m["workshop_ids"].is_array()) {
         std::vector<std::string> ids;
         for (const Json& id : m["workshop_ids"].items()) ids.push_back(id.as_string());
         weak(ids.empty() ? std::string(tr("No Workshop mods.")) : join(ids));
     }
 
-    ::anvil::ui::section(tr("Versions"));
+    heading(tr("Versions"));
     const Json& v = r["versions"];
     wrapped(trf("EU4: {0}; Anvil {1}", {v["game"]["build"].is_string()
                                             ? v["game"]["build"].as_string()
                                             : trf("unknown build, eu4.exe SHA-256 {0}", {v["game"]["sha256"].as_string()}),
                                         v["anvil"].as_string()}));
-    const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp;
-    if (ImGui::BeginTable("versions", 4, flags)) {
-        ImGui::TableSetupColumn(tr("Plugin"));
-        ImGui::TableSetupColumn(tr("Version"));
-        ImGui::TableSetupColumn(tr("Source"));
-        ImGui::TableSetupColumn("SHA-256", ImGuiTableColumnFlags_WidthStretch, 3.0f);
-        ImGui::TableHeadersRow();
-        for (const Json& p : v["plugins"].items()) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(p["id"].as_string().c_str());
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(p["version"].as_string().c_str());
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(p["source"].as_string() == "workshop" ? trf("Workshop {0}", {p["workshop_item"].as_string()}).c_str()
-                                                                         : tr("local"));
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(p["sha256"].as_string().c_str());
-        }
-        ImGui::EndTable();
+    group("table");
+    cells({tr("Plugin"), tr("Version"), tr("Source"), "SHA-256"}, true);
+    for (const Json& p : v["plugins"].items()) {
+        cells({p["id"].as_string(), p["version"].as_string(),
+               p["source"].as_string() == "workshop" ? trf("Workshop {0}", {p["workshop_item"].as_string()}) : tr("local"),
+               p["sha256"].as_string()});
     }
+    end();
 
-    ::anvil::ui::section(tr("Plugin state in each start"));
+    heading(tr("Plugin state in each start"));
     std::vector<std::string> ids;
     for (const Json& start : r["starts"].items()) {
         for (const auto& [id, state] : start["plugins"].members()) {
@@ -803,26 +678,18 @@ void BenchmarkTab::draw_preview() {
         }
     }
     const int columns = 1 + static_cast<int>(r["starts"].items().size());
-    if (!ids.empty() && columns <= 64 &&
-        ImGui::BeginTable("states", columns, flags | ImGuiTableFlags_ScrollX,
-                          ImVec2(0, (ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2) *
-                                            static_cast<float>(ids.size() + 1) +
-                                        ImGui::GetStyle().ScrollbarSize + 2))) {
-        ImGui::TableSetupScrollFreeze(1, 1);
-        ImGui::TableSetupColumn(tr("Plugin"), ImGuiTableColumnFlags_WidthFixed);
-        for (const Json& start : r["starts"].items()) {
-            ImGui::TableSetupColumn(("#" + std::to_string(start["position"].as_integer())).c_str(), ImGuiTableColumnFlags_WidthFixed);
-        }
-        ImGui::TableHeadersRow();
+    if (!ids.empty() && columns <= 64) {
+        group("table");
+        auto& headers = ui::document.add("columns").set("cells", Json::array());
+        headers.push(tr("Plugin"));
+        for (const Json& start : r["starts"].items()) headers.push("#" + std::to_string(start["position"].as_integer()));
         for (const std::string& id : ids) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(id.c_str());
+            auto& row = ui::document.add("row").set("cells", Json::array());
+            row.push(id);
             for (const Json& start : r["starts"].items()) {
-                ImGui::TableNextColumn();
                 const Json& p = start["plugins"][id];
                 if (p.is_null()) {
-                    weak("-");
+                    row.push("-");
                     continue;
                 }
                 const std::string state = p["state"].as_string();
@@ -833,14 +700,14 @@ void BenchmarkTab::draw_preview() {
                                    : state == "pending"  ? tr("pending")
                                                          : state;
                 if (p["participant"].as_bool() && !p["done"].as_bool()) cell += ", " + std::string(tr("not finished"));
-                ImGui::TextUnformatted(cell.c_str());
+                row.push(cell);
             }
         }
-        ImGui::EndTable();
+        end();
     }
 
     for (const auto& [plugin, schema] : r["plugin_schemas"].members()) {
-        ::anvil::ui::section(trf("Fields reported by {0}", {plugin}).c_str());
+        heading(trf("Fields reported by {0}", {plugin}).c_str());
         std::vector<int> starts;
         for (const Json& start : r["starts"].items()) {
             if (start["plugins"][plugin]["participant"].as_bool()) starts.push_back(static_cast<int>(start["position"].as_integer()));
@@ -848,17 +715,16 @@ void BenchmarkTab::draw_preview() {
         if (starts.empty()) continue;
         int& shown = fields_start_[plugin];
         if (std::find(starts.begin(), starts.end(), shown) == starts.end()) shown = starts.front();
-        ImGui::PushID(plugin.c_str());
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
-        if (ImGui::BeginCombo((std::string(tr("Start")) + "###start").c_str(), ("#" + std::to_string(shown)).c_str())) {
-            for (const int position : starts) {
-                if (ImGui::Selectable(("#" + std::to_string(position)).c_str(), position == shown)) shown = position;
-            }
-            ImGui::EndCombo();
+        std::vector<std::string> choices;
+        int selected = 0;
+        for (const int pos : starts) {
+            if (pos == shown) selected = static_cast<int>(choices.size());
+            choices.push_back("#" + std::to_string(pos));
         }
+        if (ui::select(tr("Start"), choices, selected)) shown = starts[static_cast<size_t>(selected)];
         const Json& entry = start_at(r, shown)["plugins"][plugin];
         if (!entry["done"].as_bool()) {
-            state_row(::anvil::ui::Glyph::Attention,
+            state_row(Tone::Warn,
                       trf("In this start {0} had not finished when the game quit: values it set later are missing.", {plugin}));
         }
         if (entry["learning"].is_string()) weak(trf("Learning: {0}", {entry["learning"].as_string()}));
@@ -868,55 +734,49 @@ void BenchmarkTab::draw_preview() {
             const std::string prefix = dot == std::string::npos ? "" : name.substr(0, dot);
             if (prefix != group) {
                 group = prefix;
-                if (!prefix.empty()) ImGui::TextUnformatted(prefix.c_str());
+                if (!prefix.empty()) wrapped(prefix.c_str());
             }
             const auto plugin_labels = labels_.find(plugin);
             std::string label = name.substr(dot == std::string::npos ? 0 : dot + 1);
             if (plugin_labels != labels_.end() && plugin_labels->second.count(name) != 0) label = plugin_labels->second.at(name);
             std::string value = text_of(entry["fields"][name]);
             if (field["unit"].is_string() && !entry["fields"][name].is_null()) value += " " + field["unit"].as_string();
-            ImGui::Indent();
-            ImGui::TextUnformatted(label.c_str());
-            ImGui::SameLine(ImGui::GetFontSize() * 16);
-            ImGui::TextUnformatted(value.c_str());
-            ImGui::Unindent();
+            fact(label, value);
         }
-        ImGui::PopID();
+
     }
     weak_wrapped(tr("Field labels appear only here, not in the report. Never in a report: computer and account names, "
                     "paths, drive models and serial numbers, the GPU, free disk space, local mod names, dates and times "
                     "of day, free text, log lines, crash reports, or any install or player identifier."));
 
-    ImGui::Spacing();
-    if (ImGui::CollapsingHeader((std::string(tr("Show the JSON")) + "###json-header").c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
-        ::anvil::ui::code_text("##json", report_text_, ImVec2(-1, ImGui::GetTextLineHeight() * 18));
-        weak_wrapped(tr("These are exactly the bytes kept on this computer, sent and copied."));
-    }
+    details(tr("Show the JSON"), true);
+    ui::code(report_text_);
+    weak(tr("These are exactly the bytes kept on this computer, sent and copied."));
+    end();
     draw_send();
 }
 
 void BenchmarkTab::draw_send() {
     char size[32];
     std::snprintf(size, sizeof(size), "%.1f KB", static_cast<double>(report_text_.size()) / 1024.0);
-    ImGui::Spacing();
-    ImGui::BeginDisabled(sent_ || sending_.valid());
+    actions();
+    ui::document.disable(sent_ || sending_.valid());
     const std::string send = sent_ ? std::string(tr("Sent")) : sending_.valid() ? std::string(tr("Sending...")) : trf("Send ({0})", {size});
-    if (primary_button((send + "###send").c_str())) sending_ = std::async(std::launch::async, post_report, report_text_);
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (text_button((trf("Copy ({0})", {size}) + "###copy").c_str())) {
+    if (primary_button((send).c_str())) sending_ = std::async(std::launch::async, post_report, report_text_);
+    ui::document.enable();
+
+    if (text_button((trf("Copy ({0})", {size})).c_str())) {
         copy_outcome_ = copy_to_clipboard(window_, report_text_) ? tr("Copied. Paste it into an issue or a message.")
                                                                  : tr("The clipboard could not be opened.");
     }
+    end();
     if (!send_outcome_.empty()) {
         if (send_failed_) banner("send", Tone::Bad, send_outcome_);
-        else state_row(::anvil::ui::Glyph::On, send_outcome_);
+        else state_row(Tone::Good, send_outcome_);
     }
-    // Every frame, not once: the page's height settles over a few frames, and
-    // the screenshot mode, the only one that sets it, ends after them.
-    if (scroll_to_send_) ImGui::SetScrollHereY(1.0f);
+    if (scroll_to_send_) ui::document.add("scroll");
     if (!copy_outcome_.empty()) weak(copy_outcome_);
-    ImGui::Spacing();
+
     weak_wrapped(trf("Send uploads this report to bench.happydwarf.dev, run on Cloudflare. Cloudflare sees your IP "
                      "address for rate limiting; it is not stored. The server adds only the day it received the report, "
                      "and keeps reports for 24 months. To have this report deleted, send its series id {0} to {1}.",

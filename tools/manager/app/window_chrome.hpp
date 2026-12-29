@@ -11,6 +11,7 @@
 
 namespace anvil::manager::ui {
 
+COLORREF caption_surface(bool light);
 void style_caption(HWND window, bool light = false);
 bool system_light_theme();
 

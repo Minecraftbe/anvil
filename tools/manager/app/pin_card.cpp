@@ -16,8 +16,6 @@
 #include "ui.hpp"
 #include "update_card_parts.hpp"
 
-#include <imgui.h>
-
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -31,7 +29,6 @@ using namespace ui;
 using namespace card;
 using i18n::tr;
 using i18n::trf;
-using ::anvil::ui::kTextWeak;
 
 struct ManagerApp::PinProgress {
     std::mutex mutex;
@@ -296,54 +293,48 @@ void ManagerApp::draw_pin_card(const UpdateView& view, const UpdateFacts& facts)
         return;
     case UpdateState::Ready:
     case UpdateState::Blocked: {
-        begin_edge_card("update", mui::with_alpha(mui::kEmber, 0.65f));
+        begin_surface("update offer");
         title_with_tag(trf("Anvil {0} is out", {view.to}), tag_text, false);
         const bool signed_pin = pin_ && pin_->sequence > 0;
         weak_wrapped(signed_pin ? trf("You have {0}. The Anvil team checked and signed this release.", {view.from})
                                 : trf("You have {0}.", {view.from}));
-        ImGui::Dummy(ImVec2(0, std::round(mui::px(6))));
-        const bool two = ImGui::GetContentRegionAvail().x > ImGui::GetFontSize() * 34.0f;
         const auto new_in = [&] {
-            ::anvil::ui::strong(trf("New in {0}", {view.to}).c_str());
+            strong(trf("New in {0}", {view.to}).c_str());
             if (facts.notes.empty()) weak_wrapped(tr("This release has no notes for players."));
             for (size_t i = 0; i < facts.notes.size() && i < 3; ++i) bullet(facts.notes[i]);
             if (text_button(tr("All changes"))) open_url(std::string(net::kReleasesUrl) + "/tag/v" + view.to);
         };
         const auto what = [&] {
-            ::anvil::ui::strong(tr("What the update does"));
+            strong(tr("What the update does"));
             if (pin) bullet(trf("Downloads {0} MB and checks it.", {megabytes(pin->package.size)}));
             bullet(trf("Installs {0} beside {1}. Your plugins, settings and approvals stay.", {view.to, view.from}));
             bullet(trf("The game uses {0} from its next start.", {view.to}) + " " +
                    trf("If {0} fails to start twice, Anvil goes back to {1}.", {view.to, view.from}));
             if (pin && update::pin_is_newer(*pin, ANVIL_VERSION)) bullet(tr("Anvil Manager updates too and restarts."));
             if (!facts.misfits.empty()) {
-                state_row(mui::Glyph::Attention,
+                state_row(Tone::Warn,
                           i18n::trn("{0} of your plugins doesn't say it works with Anvil {1}: {2}. It may not load after the update.|"
                                     "{0} of your plugins don't say they work with Anvil {1}: {2}. They may not load after the update.",
-                                    static_cast<long long>(facts.misfits.size()), {view.to, join(facts.misfits)}),
-                          kWarn);
+                                    static_cast<long long>(facts.misfits.size()), {view.to, join(facts.misfits)}));
             }
         };
-        if (two && ImGui::BeginTable("pin-columns", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_PadOuterX)) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            new_in();
-            ImGui::TableNextColumn();
-            what();
-            ImGui::EndTable();
-        } else {
-            new_in();
-            ImGui::Spacing();
-            what();
-        }
-        ImGui::Dummy(ImVec2(0, std::round(mui::px(6))));
+        group("columns");
+        group("column");
+        new_in();
+        end();
+        group("column");
+        what();
+        end();
+        end();
         const bool blocked = view.state == UpdateState::Blocked;
-        if (blocked) state_row(mui::Glyph::Attention, tr("EU4 is running from this folder. Close the game, then update."), kWarn);
-        ImGui::BeginDisabled(blocked || read_only());
-        if (primary_button((trf("Update to {0}", {view.to}) + "###pin-update").c_str())) start_pin_update(true);
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        if (::anvil::ui::ghost_button(tr("Not now"))) update_not_now(view.to);
+        if (blocked) state_row(Tone::Warn, tr("EU4 is running from this folder. Close the game, then update."));
+        actions();
+        ui::document.disable(blocked || read_only());
+        if (primary_button(trf("Update to {0}", {view.to}))) start_pin_update(true);
+        ui::document.enable();
+
+        if (text_button(tr("Not now"))) update_not_now(view.to);
+        end();
         weak_wrapped(tr("Nothing changes until you click."));
         // Offering `auto` (ADR 0026 point 15), as the game's notice does: only while it can work.
         if (signed_pin && auto_available() && updates_now() == update::Updates::Notify &&
@@ -371,7 +362,7 @@ void ManagerApp::draw_pin_card(const UpdateView& view, const UpdateFacts& facts)
             manager_done = p.manager_done;
             manager_total = p.manager_total;
         }
-        begin_card("update");
+        begin_surface("update");
         title_with_tag(stage ? trf("Updating Anvil to {0}", {view.to}) : trf("Updating Anvil Manager to {0}", {view.to}), tag_text, false);
         const int index = manager_now ? kSteps : step_index(step);
         const int steps = (stage ? kSteps : 0) + (with_manager ? 1 : 0);
@@ -382,13 +373,9 @@ void ManagerApp::draw_pin_card(const UpdateView& view, const UpdateFacts& facts)
             std::snprintf(pct, sizeof pct, "%d %%", static_cast<int>(std::lround(fraction * 100)));
             const int number = manager_now ? steps : index + 1;
             const std::string label = trf("Step {0} of {1}", {std::to_string(number), std::to_string(steps)}) + " \xC2\xB7 " + now_text;
-            ::anvil::ui::strong(label.c_str());
-            const float w = ImGui::CalcTextSize(pct).x;
-            ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - w);
-            ImGui::TextColored(kTextWeak, "%s", pct);
+            strong(label.c_str());
+            progress(fraction, pct);
         }
-        ImGui::ProgressBar(static_cast<float>(fraction), ImVec2(-FLT_MIN, std::round(mui::px(6))), "");
-        ImGui::Dummy(ImVec2(0, std::round(mui::px(4))));
         if (stage) {
             for (int i = 0; i < kSteps; ++i) {
                 std::string text = step_name(i, view.to);
@@ -404,29 +391,31 @@ void ManagerApp::draw_pin_card(const UpdateView& view, const UpdateFacts& facts)
             if (manager_now && manager_total > 0) text += " \xC2\xB7 " + trf("{0} of {1} MB", {megabytes(manager_done), megabytes(manager_total)});
             step_row(text, false, manager_now);
         }
-        ImGui::Spacing();
+
         const bool cancellable = stage && !manager_now && can_cancel(step);
-        ImGui::BeginDisabled(!cancellable || !pin_run_ || pin_run_->progress->cancel.load());
-        if (ImGui::Button(tr("Cancel")) && pin_run_) pin_run_->progress->cancel = true;
-        ImGui::EndDisabled();
+        ui::document.disable(!cancellable || !pin_run_ || pin_run_->progress->cancel.load());
+        if (button(tr("Cancel")) && pin_run_) pin_run_->progress->cancel = true;
+        ui::document.enable();
         weak_wrapped(cancellable ? tr("You can cancel until the switch. Nothing changes before it.")
                                  : tr("Finishing. It can't be cancelled now."));
-        ::anvil::ui::begin_meta();
+
         weak_wrapped(u8(game_ / "anvil" / "versions" / fs::path(widen(view.to))));
-        ::anvil::ui::end_meta();
+
         end_card();
         break;
     }
     case UpdateState::Cancelled: {
-        begin_card("update");
+        begin_surface("update");
         title_with_tag(tr("Update cancelled"), view.from, false);
         weak_wrapped(trf("Nothing changed. The game starts with Anvil {0}.", {view.from}));
-        ImGui::Spacing();
-        ImGui::BeginDisabled(read_only() || pin_offer() == nullptr);
-        if (::anvil::ui::tonal_button((trf("Update to {0}", {view.to}) + "###pin-again").c_str())) start_pin_update(true);
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        if (::anvil::ui::ghost_button(tr("Close"))) pin_end_ = {};
+
+        actions();
+        ui::document.disable(read_only() || pin_offer() == nullptr);
+        if (button(trf("Update to {0}", {view.to}))) start_pin_update(true);
+        ui::document.enable();
+
+        if (text_button(tr("Close"))) pin_end_ = {};
+        end();
         end_card();
         break;
     }
@@ -442,13 +431,14 @@ void ManagerApp::draw_pin_card(const UpdateView& view, const UpdateFacts& facts)
             failure.message = std::string("(the screenshot mode's sample: ") + update::error_name(failure.error) + ")";
         }
         const FailureWords words = failure_words(failure, view.to);
-        begin_edge_card("update", mui::with_alpha(mui::kBad, 0.55f));
+        begin_surface("update failure");
         title_with_tag(words.title, tag_text, true);
         weak_wrapped(words.line);
-        if (words.nothing_changed) state_row(mui::Glyph::On, trf("Nothing changed. The game starts with Anvil {0}.", {view.from}));
-        ImGui::Spacing();
+        if (words.nothing_changed) state_row(Tone::Good, trf("Nothing changed. The game starts with Anvil {0}.", {view.from}));
+
         const bool denied = failure.error == update::Error::WriteDenied;
-        ImGui::BeginDisabled(read_only() || !shown_pin());
+        actions();
+        ui::document.disable(read_only() || !shown_pin());
         if (denied) {
             if (primary_button(tr("Retry as administrator"))) {
                 // A Manager that carries the pin installs it itself; an older one fetches
@@ -458,19 +448,16 @@ void ManagerApp::draw_pin_card(const UpdateView& view, const UpdateFacts& facts)
                 else if (install_carried_as_administrator()) pin_end_ = {};
             }
         } else if (words.retry) {
-            if (::anvil::ui::tonal_button(tr("Try again"))) start_pin_update(true);
+            if (button(tr("Try again"))) start_pin_update(true);
         }
-        ImGui::EndDisabled();
-        if (denied || words.retry) ImGui::SameLine();
-        if (ImGui::Button(tr("Copy a problem report"))) {
+        ui::document.enable();
+        if (button(tr("Copy a problem report"))) {
             copy_to_clipboard(window_, "Anvil Manager " + std::string(ANVIL_VERSION) + ": the update of Anvil " + view.from + " to " +
                                            view.to + " failed (" + update::error_name(failure.error) + "): " + failure.message);
         }
-        ImGui::SameLine();
+
         const char* later = tr("Not now");
-        const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - mui::button_width(later);
-        if (right > ImGui::GetCursorPosX()) ImGui::SetCursorPosX(right);
-        if (::anvil::ui::ghost_button(later)) {
+        if (text_button(later)) {
             pin_end_ = {};
             update_not_now(view.to);
         }
@@ -478,6 +465,7 @@ void ManagerApp::draw_pin_card(const UpdateView& view, const UpdateFacts& facts)
             weak_wrapped(trf("Anvil Manager {0} installs it as administrator, and restarts.", {view.to}) + " " +
                          tr("Windows asks you to confirm."));
         }
+        end();
         end_card();
         break;
     }
@@ -486,28 +474,30 @@ void ManagerApp::draw_pin_card(const UpdateView& view, const UpdateFacts& facts)
         title_with_tag(trf("Anvil {0} is ready", {view.to}), tag_text, false);
         wrapped(running_ ? trf("It starts with the next game start. This game keeps {0}.", {view.from})
                          : std::string(tr("The game starts with it from now on.")));
-        state_row(mui::Glyph::On, tr("Your plugins, settings and approvals are as they were."));
+        state_row(Tone::Good, tr("Your plugins, settings and approvals are as they were."));
         weak_wrapped(trf("{0} stays on disk, to go back to.", {view.from}) + " " +
                      trf("If {0} fails to start twice, Anvil goes back to {1}.", {view.to, view.from}));
         weak_wrapped(tr("In multiplayer, every player needs the same Anvil and plugins."));
         if (pin_end_.manager_restarted || shot == "pin-done") {
             weak_wrapped(trf("Anvil Manager restarted in {0}.", {view.to}));
         } else if (!pin_end_.manager_error.empty()) {
-            state_row(mui::Glyph::Attention, trf("Anvil Manager stays {0}: {1}", {ANVIL_VERSION, pin_end_.manager_error}), kWarn);
+            state_row(Tone::Warn, trf("Anvil Manager stays {0}: {1}", {ANVIL_VERSION, pin_end_.manager_error}));
         }
         if (update_notes_open_) {
-            ImGui::Spacing();
+
             if (facts.notes.empty()) weak_wrapped(tr("This release has no notes for players."));
             for (const std::string& note : facts.notes) bullet(note);
         }
-        ImGui::Spacing();
-        if (::anvil::ui::tonal_button((trf("What's new in {0}", {view.to}) + "###notes").c_str())) update_notes_open_ = !update_notes_open_;
-        ImGui::SameLine();
-        if (ImGui::Button(tr("Close"))) {
+
+        actions();
+        if (button(trf("What's new in {0}", {view.to}))) update_notes_open_ = !update_notes_open_;
+
+        if (button(tr("Close"))) {
             pin_end_ = {};
             relaunched_.updated_from.clear();
             update_notes_open_ = false;
         }
+        end();
         end_banner(Tone::Good);
         break;
     }

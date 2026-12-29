@@ -19,11 +19,10 @@
 #include "update/setting.hpp"
 #include "update/update.hpp"
 #include "write_gate.hpp"
-#include "ui/log_view.hpp"
+#include "ui/log_model.hpp"
 #include "ui/plugin_model.hpp"
 #include "ui/plugins_host.hpp"
 #include "ui/plugins_view.hpp"
-#include "ui/setting_field.hpp"
 
 #include <windows.h>
 
@@ -48,8 +47,9 @@ anvil::ui::ModEntry mod_entry_of(const cli::GameReport& report, const cli::GameM
 // {1} for where a move goes: "write {0}" (the install dialog and the update card).
 const char* step_text(Step::Kind kind);
 
-// The Manager's window contents (design §15, issue #59): one ImGui frame per
-// draw(). Everything that reads the game folder at length (hashes, anvil
+// The Manager's window contents (design §15, issue #59). Poll once per
+// tick, independently of how often a web control needs to be presented.
+// Everything that reads the game folder at length (hashes, anvil
 // check --game) runs on a worker thread; while that folder's eu4.exe runs,
 // nothing that changes the folder is offered.
 class ManagerApp {
@@ -96,14 +96,14 @@ public:
     ManagerApp(HWND window, std::optional<Package> package, std::string package_error, std::filesystem::path game,
                std::optional<Screenshot> screenshot = std::nullopt, Relaunched relaunched = {});
 
+    void tick();
     void draw();
-    // The running work in the window's title and on its taskbar button. draw() calls it, and the
-    // main loop too while the window is hidden or minimized and draw() does not run.
+    // The running work in the window's title and on its taskbar button.
     void show_work();
-    int font_weight() const { return settings_.font_weight; }
-    int font_size() const { return settings_.font_size; }
-    const ManagerFont* font_family() const { return settings_.font; }
-    void apply_accent(bool style_reset);
+    bool light_theme() const { return light_theme_; }
+    void apply_accent();
+    void preview_appearance(const std::string& theme, const std::string& accent, const std::string& font,
+                            int size, int weight);
     void refresh_theme() { accent_dirty_ = true; }
     // A file dropped on the window: a plugin zip.
     void dropped(const std::filesystem::path& file);
@@ -181,7 +181,7 @@ private:
 
     // The shell (docs/ui-design-system.md, "Shell"): the sidebar with Play EU4
     // and the pages, then the page with the notices that concern every page.
-    void draw_sidebar(bool rail);
+    void draw_sidebar();
     void draw_notices();
     void draw_page();
     void draw_overview_tab();
@@ -435,9 +435,9 @@ private:
 
     // The Plugins tab's model, rebuilt from each snapshot; its sources point into snapshot_->report.
     std::optional<PluginsSnapshot> plugins_;
+    bool rebuild_after_draw_ = false;
     anvil::ui::PluginsTab plugins_tab_;  // the selection, the search, the chips, the confirmation
-    // "<plugin>/<setting>": what is being typed into a setting's field (src/ui/setting_field.hpp), and a key's name as typed.
-    anvil::ui::FieldEdits setting_edits_;
+    // Keep an invalid key visible until it is fixed. Other drafts live in the web form.
     std::map<std::string, std::string> setting_texts_;
     // A text of the plugin in `folder` in the player's language from its
     // translations/ (design §5.4), or `english` itself. Each file is read

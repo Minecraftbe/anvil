@@ -7,8 +7,6 @@
 #include "ui.hpp"
 #include "ui/whats_new.hpp"
 
-#include <imgui.h>
-
 #include <cmath>
 #include <string>
 #include <vector>
@@ -35,34 +33,15 @@ inline const std::vector<::anvil::ui::ReleaseNotes>& package_releases(const Pack
     return releases;
 }
 
-// A card with an edge of its own colour (Forge 2 §6.4: ember while an update is offered).
-inline void begin_edge_card(const char* id, const ImVec4& edge) {
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, ::anvil::ui::kPanel);
-    ImGui::PushStyleColor(ImGuiCol_Border, edge);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(::anvil::ui::px(16)), std::round(::anvil::ui::px(16))));
-    ImGui::BeginChild(id, ImVec2(0, 0), ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_Borders,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    ImGui::PopStyleVar();
-    ImGui::PopStyleColor(2);
-}
-
-// The card's title with a tag at its right end.
 inline void title_with_tag(const std::string& title, const std::string& tag_text, bool warn) {
-    const float tag_w = ::anvil::ui::tag_width(tag_text.c_str());
-    const float avail = ImGui::GetContentRegionAvail().x;
-    const float x = ImGui::GetCursorPosX();
-    ::anvil::ui::heading(title.c_str());
-    const float title_w = ImGui::GetItemRectSize().x;
-    if (title_w + ::anvil::ui::px(12) + tag_w <= avail) {
-        ImGui::SameLine(x + avail - tag_w);
-    }
-    ::anvil::ui::tag(tag_text.c_str(), warn);
+    ui::group("title-tag");
+    ui::heading(title, warn ? "warn" : "download");
+    ui::tag(tag_text, warn);
+    ui::end();
 }
 
-// One step of a running update: done, the one running now, or still to come.
 inline void step_row(const std::string& text, bool done, bool now) {
-    ::anvil::ui::state_row(done ? ::anvil::ui::Glyph::On : ::anvil::ui::Glyph::Off, text,
-                           done || now ? ::anvil::ui::kText : ::anvil::ui::kTextDim);
+    ui::document.add("status", text, {}, done ? "good" : now ? "info" : "muted", done ? "good" : now ? "running" : "pending");
 }
 
 }  // namespace anvil::manager::card

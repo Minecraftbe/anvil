@@ -18,7 +18,6 @@
 #include "update_card_parts.hpp"
 #include "ui/whats_new.hpp"
 
-#include <imgui.h>
 #include <shellapi.h>
 
 #include <algorithm>
@@ -35,9 +34,6 @@ using namespace ui;
 using i18n::tr;
 using i18n::trf;
 using i18n::trn;
-using ::anvil::ui::kText;
-using ::anvil::ui::kTextDim;
-using ::anvil::ui::kTextWeak;
 using namespace card;
 
 const char* step_text(Step::Kind kind) {
@@ -275,11 +271,9 @@ ManagerApp::UpdateCounts ManagerApp::update_counts() const {
 
 void ManagerApp::draw_update_card(const UpdateView& view) {
     const UpdateFacts& facts = update_facts(view);
-    const float px = ImGui::GetFontSize() / mui::kBodyPx;
-    ImGui::Spacing();
     if (view.pin) {
         draw_pin_card(view, facts);
-        ImGui::Spacing();
+
         return;
     }
     switch (view.state) {
@@ -290,20 +284,17 @@ void ManagerApp::draw_update_card(const UpdateView& view) {
         return;
     case UpdateState::Ready:
     case UpdateState::Blocked: {
-        begin_edge_card("update", mui::with_alpha(mui::kEmber, 0.65f));
+        begin_surface("update offer");
         title_with_tag(trf("Update Anvil to {0}", {view.to}), view.from + " → " + view.to, false);
         weak_wrapped(trf("The game folder has Anvil {0}. This Manager carries {1}.", {view.from, view.to}));
-        ImGui::Dummy(ImVec2(0, std::round(6 * px)));
-        // Two columns while the page is wide enough, else one under the other.
-        const bool two = ImGui::GetContentRegionAvail().x > ImGui::GetFontSize() * 34.0f;
         const auto new_in = [&] {
-            ::anvil::ui::strong(trf("New in {0}", {view.to}).c_str());
+            strong(trf("New in {0}", {view.to}).c_str());
             if (facts.notes.empty()) weak_wrapped(tr("This release has no notes for players."));
             for (size_t i = 0; i < facts.notes.size() && i < kNewInPoints; ++i) bullet(facts.notes[i]);
             if (text_button(tr("All changes"))) open_url(std::string(net::kReleasesUrl) + "/tag/v" + view.to);
         };
         const auto what = [&] {
-            ::anvil::ui::strong(tr("What the update does"));
+            strong(tr("What the update does"));
             const auto standard = static_cast<long long>(package_->standard_plugins.size());
             bullet(trn("Replaces version.dll, the Manager in the game folder and the {0} plugin that comes with Anvil.|"
                        "Replaces version.dll, the Manager in the game folder and the {0} plugins that come with Anvil.",
@@ -313,36 +304,32 @@ void ManagerApp::draw_update_card(const UpdateView& view) {
                                         "Keeps your {0} plugins, their settings, your approvals and anvil.toml.",
                                         static_cast<long long>(facts.own)));
             if (facts.own > 0 && facts.misfits.empty()) {
-                state_row(mui::Glyph::On, trn("Your {0} plugin says it works with Anvil {1}.|All {0} of your plugins say they work with Anvil {1}.",
+                state_row(Tone::Good, trn("Your {0} plugin says it works with Anvil {1}.|All {0} of your plugins say they work with Anvil {1}.",
                                               static_cast<long long>(facts.own), {view.to}));
             } else if (!facts.misfits.empty()) {
-                state_row(mui::Glyph::Attention,
+                state_row(Tone::Warn,
                           trn("{0} of your plugins doesn't say it works with Anvil {1}: {2}. It may not load after the update.|"
                               "{0} of your plugins don't say they work with Anvil {1}: {2}. They may not load after the update.",
-                              static_cast<long long>(facts.misfits.size()), {view.to, join(facts.misfits)}),
-                          kWarn);
+                              static_cast<long long>(facts.misfits.size()), {view.to, join(facts.misfits)}));
             }
         };
-        if (two && ImGui::BeginTable("update-columns", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_PadOuterX)) {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            new_in();
-            ImGui::TableNextColumn();
-            what();
-            ImGui::EndTable();
-        } else {
-            new_in();
-            ImGui::Spacing();
-            what();
-        }
-        ImGui::Dummy(ImVec2(0, std::round(6 * px)));
+        group("columns");
+        group("column");
+        new_in();
+        end();
+        group("column");
+        what();
+        end();
+        end();
         const bool blocked = view.state == UpdateState::Blocked;
-        if (blocked) state_row(mui::Glyph::Attention, tr("EU4 is running from this folder. Close the game, then update."), kWarn);
-        ImGui::BeginDisabled(blocked || read_only());
-        if (primary_button((trf("Update to {0}", {view.to}) + "###update").c_str())) start_update();
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        if (::anvil::ui::ghost_button(tr("Not now"))) update_not_now(view.to);
+        if (blocked) state_row(Tone::Warn, tr("EU4 is running from this folder. Close the game, then update."));
+        actions();
+        ui::document.disable(blocked || read_only());
+        if (primary_button(trf("Update to {0}", {view.to}))) start_update();
+        ui::document.enable();
+
+        if (text_button(tr("Not now"))) update_not_now(view.to);
+        end();
         weak_wrapped(blocked ? trf("The running game keeps Anvil {0} until you close it.", {view.from})
                              : trf("Takes a few seconds. Until then the game starts with Anvil {0}.", {view.from}));
         if (text_button(update_changes_open_ ? tr("Hide the file changes") : tr("Show the file changes"))) {
@@ -350,22 +337,20 @@ void ManagerApp::draw_update_card(const UpdateView& view) {
         }
         if (update_changes_open_) {
             weak_wrapped(trf("In {0}", {u8(game_)}));
-            begin_mono();
+            group("mono");
             for (const std::string& change : facts.changes) wrapped(change);
-            end_mono();
+            end();
         }
         end_card();
         break;
     }
     case UpdateState::Running: {
         const UpdateCounts counts = update_counts();
-        begin_card("update");
-        mui::heading(trf("Updating Anvil to {0}", {view.to}).c_str());
+        begin_surface("update");
+        heading(trf("Updating Anvil to {0}", {view.to}).c_str());
         weak_wrapped(u8(game_));
-        ImGui::Dummy(ImVec2(0, std::round(4 * px)));
         const float done = counts.steps == 0 ? 0.0f : static_cast<float>(counts.done) / static_cast<float>(counts.steps);
-        ImGui::ProgressBar(done, ImVec2(-FLT_MIN, std::round(6 * px)), "");
-        ImGui::Dummy(ImVec2(0, std::round(4 * px)));
+        progress(done);
         // The steps in the order they run; version.dll is written last, so an update
         // stopped on its way leaves the game starting with the Anvil it had.
         const auto row_of = [&](const std::string& text, bool is_done, Part part) {
@@ -383,7 +368,7 @@ void ManagerApp::draw_update_card(const UpdateView& view) {
         if (counts.manager) row_of(tr("Anvil Manager in the game folder"), counts.manager_done, Part::Manager);
         if (counts.dll) row_of("version.dll", counts.dll_done, Part::Dll);
         step_row(tr("Check of the installed files"), false, counts.checking);
-        ImGui::Spacing();
+
         weak_wrapped(tr("Don't close this window. The Manager's button on the taskbar shows the progress too."));
         end_card();
         break;
@@ -399,17 +384,18 @@ void ManagerApp::draw_update_card(const UpdateView& view) {
         }
         weak_wrapped(tr("Nothing changes in the game until you play."));
         if (update_notes_open_) {
-            ImGui::Spacing();
+
             if (facts.notes.empty()) weak_wrapped(tr("This release has no notes for players."));
             for (const std::string& note : facts.notes) bullet(note);
         }
-        ImGui::Spacing();
-        if (::anvil::ui::tonal_button((trf("What's new in {0}", {view.to}) + "###notes").c_str())) update_notes_open_ = !update_notes_open_;
-        ImGui::SameLine();
-        if (ImGui::Button(tr("Close"))) {
+        actions();
+        if (button(trf("What's new in {0}", {view.to}))) update_notes_open_ = !update_notes_open_;
+
+        if (button(tr("Close"))) {
             update_done_from_.clear();
             update_notes_open_ = false;
         }
+        end();
         end_banner(Tone::Good);
         break;
     }
@@ -423,7 +409,7 @@ void ManagerApp::draw_update_card(const UpdateView& view) {
         if (other_manager) {
             weak_wrapped(trf("Use the Manager of {0} instead: its copy is in the game folder, and the Start menu opens that one.", {view.from}));
         }
-        ImGui::Spacing();
+
         const std::optional<update::Pin> pin = shown_pin();
         // The pinned Manager carries an Anvil as new as the folder's: it is the one to use here.
         const std::optional<Version> pinned = pin ? Version::parse(pin->version) : std::nullopt;
@@ -431,32 +417,22 @@ void ManagerApp::draw_update_card(const UpdateView& view) {
         const bool pinned_manager = pinned && in_folder && !(*pinned < *in_folder) && update::pin_is_newer(*pin, ANVIL_VERSION);
         if (pinned_manager) {
             weak_wrapped(trf("Anvil Manager {0} is out: it carries Anvil {0}.", {pin->version}));
-            ImGui::BeginDisabled(pin_run_.has_value());
-            if (::anvil::ui::tonal_button(trf("Update Anvil Manager to {0}", {pin->version}).c_str())) start_pin_update(false);
-            ImGui::EndDisabled();
-            ImGui::SameLine();
+            ui::document.disable(pin_run_.has_value());
+            if (button(trf("Update Anvil Manager to {0}", {pin->version}).c_str())) start_pin_update(false);
+            ui::document.enable();
+
         }
-        if (other_manager && !pinned_manager && ::anvil::ui::tonal_button(tr("Open the Manager in the game folder"))) open_game_manager();
-        if (other_manager && !pinned_manager) ImGui::SameLine();
-        // Going back is quiet, in the bad colour, and its dialog confirms it.
-        ImGui::BeginDisabled(read_only());
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, mui::with_alpha(mui::kBad, 0.12f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, mui::with_alpha(mui::kBad, 0.20f));
-        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
-        ImGui::PushStyleColor(ImGuiCol_Text, mui::kBad);
-        if (ImGui::Button(trf("Go back to {0}...", {view.to}).c_str())) start_plan(false);
-        ImGui::PopStyleColor(5);
-        ImGui::EndDisabled();
+        if (other_manager && !pinned_manager && button(tr("Open the Manager in the game folder"))) open_game_manager();
+        if (button(trf("Go back to {0}...", {view.to}), "danger", "reset", !read_only())) start_plan(false);
         end_banner(Tone::Warn);
         break;
     }
     }
-    ImGui::Spacing();
+
 }
 
 void ManagerApp::draw_rollback_card(const std::string& installed, const std::string& from) {
-    ImGui::Spacing();
+
     begin_banner("rollback", Tone::Bad);
     title_with_tag(trf("Anvil went back to {0}", {installed}), from + " → " + installed, true);
     const bool withdrawn = snapshot_ && snapshot_->installation && snapshot_->installation->rolled_back_withdrawn;
@@ -464,18 +440,20 @@ void ManagerApp::draw_rollback_card(const std::string& installed, const std::str
                       : trf("{0} stopped twice before the main menu.", {from}));
     weak_wrapped(trf("{0} isn't offered again until a newer version is out.", {from}));
     if (!withdrawn) {
-        ImGui::Spacing();
-        if (::anvil::ui::tonal_button(tr("Open the crash report"))) {
+
+        actions();
+        if (button(tr("Open the crash report"))) {
             page_ = "Crashes";
             crash_selected_.clear();  // the newest report
         }
-        ImGui::SameLine();
-        ImGui::BeginDisabled(read_only());
-        if (ImGui::Button((trf("Try {0} again", {from}) + "###retry").c_str())) ask_switch({from, installed, true});
-        ImGui::EndDisabled();
+
+        ui::document.disable(read_only());
+        if (button(trf("Try {0} again", {from}))) ask_switch({from, installed, true});
+        ui::document.enable();
+        end();
     }
     end_banner(Tone::Bad);
-    ImGui::Spacing();
+
 }
 
 void ManagerApp::ask_switch(VersionSwitch s) {
@@ -484,13 +462,13 @@ void ManagerApp::ask_switch(VersionSwitch s) {
 }
 
 void ManagerApp::draw_switch_modal() {
-    if (open_switch_) ImGui::OpenPopup("###switch");
+    if (open_switch_) ui::document.open("switch");
     open_switch_ = false;
-    next_modal(36);
+
     const std::string title = !switch_        ? std::string()
                               : switch_->retry ? trf("Try {0} at the next start?", {switch_->version})
                                                : trf("Go back to {0} at the next start?", {switch_->version});
-    if (!begin_dialog("###switch", title)) return;
+    if (!begin_dialog("switch", title)) return;
     if (switch_) {
         wrapped(switch_->retry ? trf("If it stops twice again, Anvil goes back to {0}.", {switch_->from})
                                : trf("{0} stays on disk. You can return to it here.", {switch_->from}));
@@ -498,12 +476,12 @@ void ManagerApp::draw_switch_modal() {
     const DialogAnswer answer = dialog_row(tr("Cancel"), switch_ && switch_->retry ? tr("Try at the next start") : tr("Go back"),
                                            ActStyle::Primary, switch_.has_value() && !read_only());
     if (answer != DialogAnswer::None) {
-        ImGui::CloseCurrentPopup();
+        ui::document.dismiss();
         std::optional<VersionSwitch> s = std::move(switch_);
         switch_.reset();
         if (answer == DialogAnswer::Act && s) switch_version(*s);
     }
-    ImGui::EndPopup();
+    ui::document.leave_dialog();
 }
 
 void ManagerApp::switch_version(const VersionSwitch& s) {
