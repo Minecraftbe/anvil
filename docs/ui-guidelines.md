@@ -80,9 +80,11 @@ order: what does this do to my game, is it on now, and when does my change take 
   the Manager's own colours, and its icon. A sidebar on the left groups Overview,
   Plugins and Catalog, then Crashes, Benchmark and Log. Appearance, About and
   the selected game sit at the bottom. The top app bar holds the title, session
-  status and Play EU4. The page starts with cross-page notices. Below about 53 font sizes of
-  width the sidebar folds to a rail of icons, each named in its tooltip. The overlay keeps
-  its tabs: it is a panel in the game, not a window of its own. The shell is described in
+  status and Play EU4. The page starts with cross-page notices. Use the menu
+  button or Ctrl+B to collapse or expand the navigation rail. Below 53 times
+  the configured font size, show labels on hover and keyboard focus. Opening
+  the menu temporarily covers the page without resizing its contents. Escape
+  dismisses the menu. The overlay keeps its tabs. The shell is described in
   [ui-design-system.md](ui-design-system.md), "Shell".
 - **One column, one kind of content.** In a table, a state column holds the state word and
   its reason; switches have their own column, actions their own. A cell that collects a

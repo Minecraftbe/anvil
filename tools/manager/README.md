@@ -21,6 +21,21 @@ signature before dispatching one action. Native pickers, ZIP handling,
 plugin approvals, install plans, update logic and launching remain in C++.
 The in-game panel uses the same plugin model in its ImGui renderer.
 
+## Navigation and fonts
+
+Use the menu button or **Ctrl+B** to toggle the left rail. Wide windows keep
+the choice while the Manager is open. Below 53 times the configured font
+size, the rail uses icons and the menu opens over the page. Choose a page,
+click outside the menu or press **Esc** to close it. Arrow keys, **Home**
+and **End** move focus between available destinations. Press **Enter** or
+**Space** to select one.
+
+The default family is [Noto Sans](web/fonts/README.md) at 19 px and weight
+400. The EXE includes the variable Latin face and its license. Chinese,
+Japanese and Korean text uses the regional Noto Sans face when available
+and otherwise falls back to Windows UI fonts. The Manager honours an
+existing font choice. Change it under **Appearance → Typography**.
+
 ## Offline previews
 
 Build the Manager and the command-line tool in Release first. Use a fresh
@@ -33,7 +48,7 @@ $fixture = Join-Path $PWD ('build-vs2026/preview-' + [guid]::NewGuid())
 python -I tools/manager/screenshots/fixture.py build-vs2026 $fixture
 if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the UI fixture' }
 $exe = '.\build-vs2026\tools\manager\Release\AnvilManager.exe'
-$options = '--screenshot "{0}/images" --game "{0}/game" --build eu4-1.37.5-steam-win64 --select tuning --lang zh-Hans --width 1265 --height 810 --scale 100 --theme light --accent lavender --font "Microsoft YaHei" --font-size 19 --weight 400' -f $fixture
+$options = '--screenshot "{0}/images" --game "{0}/game" --build eu4-1.37.5-steam-win64 --select tuning --lang zh-Hans --width 1265 --height 810 --scale 100 --theme light --accent lavender --font "Noto Sans" --font-size 19 --weight 400' -f $fixture
 $run = Start-Process -FilePath $exe -ArgumentList $options -WindowStyle Hidden -Wait -PassThru
 if ($run.ExitCode -ne 0) { throw "Screenshot failed ($($run.ExitCode))" }
 Get-ChildItem -LiteralPath "$fixture/images" -Filter '*.png'
