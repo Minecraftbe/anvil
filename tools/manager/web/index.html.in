@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__ANVIL_NONCE__'; style-src 'nonce-__ANVIL_NONCE__'; base-uri 'none'; form-action 'none'">
+<title>Anvil Manager</title>
+<style nonce="__ANVIL_NONCE__">@MANAGER_STYLE@</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="voyage">@MANAGER_VOYAGE@</template>
+<template id="webview-license"><pre class="code">@SDK_LICENSE@</pre></template>
+<script nonce="__ANVIL_NONCE__">
+'use strict';
+@MANAGER_ICONS@
+@MANAGER_APP@
+</script>
+</body>
+</html>
