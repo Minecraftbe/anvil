@@ -1,64 +1,79 @@
 # Anvil · Material Design
 
-[![Latest release](https://img.shields.io/github/v/release/happy-dwarf-team/anvil)](https://github.com/happy-dwarf-team/anvil/releases/latest)
+**English** · [简体中文](README.zh.md)
+
+[![Upstream release](https://img.shields.io/github/v/release/happy-dwarf-team/anvil?label=upstream%20release)](https://github.com/happy-dwarf-team/anvil/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/happy-dwarf-team/anvil)](LICENSE)
 
-> **Personal fork of [happy-dwarf-team/anvil](https://github.com/happy-dwarf-team/anvil).** Open **Appearance** in the Manager sidebar to choose Light, Dark or System, pick an accent, search installed Windows fonts and adjust size and weight. Before selecting a game folder, expand **Appearance** on the first screen. The in-game panel has its own Light or Dark button for the current session. Plugin loading, the SDK, permissions and the built-in updater still follow upstream.
->
-> **Desktop UI.** This branch embeds the offline HTML, CSS, JavaScript and vector artwork in `AnvilManager.exe`. The window uses the installed [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The game uses its existing overlay. See [how to build and check the single EXE](docs/material-design.md#build-the-webview2-manager).
->
-> **Develop on [material-design](https://github.com/Minecraftbe/anvil/tree/material-design).** The default branch `main` tracks upstream via Sync fork. GitHub Actions is disabled across this fork, including manual builds. The release badge links to upstream. See [branch setup, affected files and sync commands](docs/material-design.md).
+[Anvil](https://github.com/happy-dwarf-team/anvil) loads plugins for Europa Universalis IV.
+This personal fork gives Anvil Manager a **Material Design** interface with a collapsible
+sidebar and Noto Sans typography.
 
-**Plugins for Europa Universalis IV, without touching `eu4.exe`.** Anvil is a `version.dll` that
-sits next to the game and loads plugins that make EU4 faster, add features or help modders. Steam
-updates and "Verify integrity of game files" keep working, and without `version.dll` the game
-starts vanilla.
+The desktop Manager replaces its native **Dear ImGui** interface with **WebView2**.
+All HTML, CSS and JavaScript ship inside `AnvilManager.exe`, so the interface works offline.
+The in-game panel still uses Dear ImGui. Plugin loading, permissions and updates follow
+the upstream C++ implementation.
 
-**Install guide, plugin catalog and docs: [anvil.happydwarf.dev](https://anvil.happydwarf.dev).**
+> [!TIP]
+> **[Build the Material Design Manager](docs/material-design.md#build-the-webview2-manager)**
+> from the [`material-design`](https://github.com/Minecraftbe/anvil/tree/material-design) branch.
+> The default branch `main` tracks upstream. The release badge links to the original Manager.
 
 ## What you get
 
-- **Anvil Manager** installs Anvil and plugins, turns them on and off, times game starts and
-  copies a ready-made problem report.
-- **An in-game panel** (`Ctrl+Shift+F12`, or the Anvil badge in the main menu and the Esc menu)
-  with each plugin's switches and settings, the log, crash reports and a restart button.
-- **Safe defaults:** a plugin that comes with a mod loads only after you approve its files, and in
-  ironman and multiplayer plugins that change the game stay off unless you allow them. With
-  **Approve from the team's list** on (off by default), the Manager and the game get the team's
-  list from GitHub when they start and approve the listed versions for you; GitHub learns nothing
-  about your plugins.
-- **Tools for modders:** a capped `error.log` with a script errors panel, an inspector for flags
-  and variables, a script profiler, map modes from text files and live model reload.
-- **Crash reports** that name the plugins involved, and a safe mode after repeated failed starts.
-- **Updates with a way back** (from 1.29): Anvil asks once how it should update, gets a new
-  version only when you allow it, keeps the version before, and goes back to it by itself if the
-  new one fails to start twice. The Manager's **Go back to…** returns to it by hand.
+Anvil loads plugins through `version.dll` in the game folder **without modifying `eu4.exe`**.
+Plugins can speed up EU4, add features or help modders. Steam updates and "Verify integrity
+of game files" keep working. Without `version.dll`, the game starts vanilla.
 
-Details: [Using Anvil](https://anvil.happydwarf.dev/docs/using-anvil/),
-[Is it safe?](https://anvil.happydwarf.dev/docs/safety/),
-[Multiplayer and ironman](https://anvil.happydwarf.dev/docs/multiplayer-ironman/).
+- **Anvil Manager** installs Anvil and plugins, turns them on and off, times game starts and
+  copies a ready-made problem report. Press `Ctrl+B` to toggle the sidebar. Open
+  **Appearance** to change the theme, accent, font, size and weight.
+- **The in-game panel** lets you manage plugins, read logs and crash reports, and restart the
+  game. Press `Ctrl+Shift+F12` or click the Anvil badge in the main menu or Esc menu to open it.
+  Its light or dark theme lasts for the current session.
+- **Plugin approvals** are required for plugins bundled with mods. In ironman and multiplayer,
+  plugins that change the game stay off unless you allow them. If you turn on **Approve from
+  the team's list** (off by default), the Manager and the game fetch the list from GitHub
+  at startup and approve the listed versions for you. This check sends no plugin list to GitHub.
+- **Tools for modders** include limits on repeated lines in `error.log`, a script errors panel,
+  an inspector for flags and variables, a script profiler, map modes from text files and live
+  model reload.
+- **Crash reports** name the plugins involved. After repeated failed starts, Anvil enters safe mode.
+- **Update rollback** is available from 1.29. Anvil keeps the previous version and restores it
+  if the new one fails to start twice. Use **Go back to…** in the Manager to restore it manually.
+
+[Documentation](https://anvil.happydwarf.dev) ·
+[Using Anvil](https://anvil.happydwarf.dev/docs/using-anvil/) ·
+[Is it safe?](https://anvil.happydwarf.dev/docs/safety/) ·
+[Multiplayer and ironman](https://anvil.happydwarf.dev/docs/multiplayer-ironman/)
 
 ## Requirements
 
-- EU4 1.37.5 on Windows 64-bit: the Steam build, or the GOG builds 1.37.5.2 and 1.37.5.0.
+- Use 64-bit Windows with EU4 1.37.5 on Steam or 1.37.5.2 or 1.37.5.0 on GOG.
 - A plugin that uses game addresses loads only on the builds it lists.
+- The redesigned desktop Manager needs the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+  The game and its in-game panel run without it.
 
 ## Install
 
-Download `AnvilManager.exe` from the
-[latest release](https://github.com/happy-dwarf-team/anvil/releases/latest), run it and click
-**Install Anvil**. It finds the game through Steam or GOG. To install by hand, extract
-`anvil-windows-x64.zip` into the game folder.
+[Build the Material Design Manager](#building) or download the original `AnvilManager.exe` from the
+[latest upstream release](https://github.com/happy-dwarf-team/anvil/releases/latest).
+Run the EXE and click **Install Anvil**. It finds the game through Steam or GOG.
+For a manual installation, extract the upstream `anvil-windows-x64.zip` into the game folder.
 
-From 1.29, Anvil updates itself when you allow it (the **updates** setting: Ask, Tell me, Off or
-Automatic). With **Tell me**, the check reads the pinned version from this repository and, in the
-same check, the updates of your catalog plugins (`catalog/plugins.json`); it downloads nothing
-until you choose **Update now**, or **Update at the next start** for a plugin. With **Automatic**,
-Anvil downloads a release the Anvil team signed by itself and uses it from the next start; catalog
-plugins still wait for your click. To move from 1.28 or older, run the newer Manager once
+From 1.29, Anvil asks how to handle updates. You can change this under **Updates**.
+
+- **Tell me** checks the upstream repository for Anvil and catalog plugin updates
+  (`catalog/plugins.json`). Downloads wait until you choose **Update now** or, for a plugin,
+  **Update at the next start**.
+- **Off** disables automatic checks.
+- **Automatic**, when available, downloads a release signed by the Anvil team and uses it
+  from the next start. Catalog plugins still wait for your click.
+
+To move from 1.28 or older, run the newer Manager once
 ([Update Anvil](https://anvil.happydwarf.dev/docs/install/#update-anvil)).
 
-Releases are not code-signed, so Windows SmartScreen may ask once. Each release has
+Upstream binaries lack Windows code signatures, so SmartScreen may ask once. Each upstream release has
 `SHA256SUMS.txt` and a build attestation
 (`gh attestation verify <file> --repo happy-dwarf-team/anvil`). The
 [install guide](https://anvil.happydwarf.dev/docs/install/) covers GOG, Proton, replacing EU4DLL,
@@ -80,27 +95,29 @@ The Manager's Catalog tab installs them. More in the
 
 - Start with [Troubleshooting](https://anvil.happydwarf.dev/docs/troubleshooting/). No badge in
   the main menu and no `anvil/anvil.log` means Windows did not load Anvil.
-- Questions: `#help-and-bugs` on the team's [Discord](https://discord.happydwarf.dev/).
-- Bugs: open an [issue](https://github.com/happy-dwarf-team/anvil/issues/new/choose) and paste
-  **Copy a problem report** from the Manager's **Log** tab. A bug in one plugin goes to that
-  plugin's tracker.
-- Security problems: report them privately, see [SECURITY.md](SECURITY.md).
+- Ask questions in `#help-and-bugs` on the team's [Discord](https://discord.happydwarf.dev/).
+- For an upstream bug, use **Copy a problem report** on the Manager's **Log** page and paste
+  it into an [issue](https://github.com/happy-dwarf-team/anvil/issues/new/choose). Report bugs
+  in individual plugins to their authors.
+- Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## Writing plugins
 
 Start from the [plugin template](https://github.com/happy-dwarf-team/anvil-plugin-template) and the
-[author docs](https://anvil.happydwarf.dev/docs/plugins/overview/). The API is
-[`anvil_plugin.h`](include/anvil/anvil_plugin.h) (C) with the C++20 wrapper
-[`anvil.hpp`](include/anvil/anvil.hpp) and the Rust crates in [`sdk/rust`](sdk/rust); see the
-[examples](examples) and [docs/design.md](docs/design.md).
+[author docs](https://anvil.happydwarf.dev/docs/plugins/overview/). The C API is in
+[`anvil_plugin.h`](include/anvil/anvil_plugin.h), the C++20 wrapper in
+[`anvil.hpp`](include/anvil/anvil.hpp) and the Rust crates in [`sdk/rust`](sdk/rust).
+See the [examples](examples) and [design notes](docs/design.md).
 
 ## Building
 
 For the fork's Manager on Visual Studio 2026, run [Build-Manager.ps1](Build-Manager.ps1)
 in PowerShell 7. CMake fetches the pinned WebView2 SDK from NuGet during the
-first configuration. All front-end assets build with CMake alone.
+first configuration. All front-end assets build with CMake alone. GitHub Actions is
+disabled on this fork. See the [branch guide](docs/material-design.md) for setup and syncing.
 
-Visual Studio 2022 (or Build Tools) with the C++ workload, CMake 3.25 or newer and Git:
+For a manual build with Visual Studio 2022 (or Build Tools), install the C++ workload,
+CMake 3.25 or newer and Git. Run these commands from the repository root.
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
