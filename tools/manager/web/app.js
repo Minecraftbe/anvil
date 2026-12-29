@@ -89,8 +89,11 @@ function nav(item) {
     const node = control(item, 'nav-item');
     if (item.selected) node.setAttribute('aria-current', 'page');
     if (item.detail) node.setAttribute('aria-description', item.detail);
-    node.title = item.detail ? item.label + '\n' + item.detail : item.label;
     const count = item.count && el('span', 'badge ' + (item.style || ''), item.count);
+    if (item.count > 99) {
+        count.classList.add('many');
+        node.setAttribute('aria-label', item.label + ' ' + item.count);
+    }
     return append(node, icon(item.icon, item.selected), el('span', 'label', item.label), count);
 }
 
@@ -524,9 +527,50 @@ function narrowWindow() {
     return app.clientWidth < 53 * config.size;
 }
 
+// The label stays in the accessibility tree even on the icon rail. Mirror
+// it visually for keyboard and pointer users outside the scroll container.
+const railHint = el('div', 'rail-hint');
+railHint.setAttribute('aria-hidden', 'true');
+function hideRailHint() { railHint.remove(); }
+
+function showRailHint(event) {
+    const item = event.target.closest('.nav-item');
+    if (!item || item.contains(event.relatedTarget) || activeDialog) return;
+    const keyboard = event.type === 'focusin';
+    if (keyboard && !item.matches(':focus-visible')) return;
+    const detail = item.getAttribute('aria-description');
+    if (root.dataset.rail !== 'compact' && !detail) return;
+    const label = item.querySelector('.label').textContent;
+    const count = item.querySelector('.badge')?.textContent;
+    // Some translated descriptions already start with the destination.
+    // Keep the exact count available even for a compact "99+" badge.
+    const name = count && (!detail || Number(count) > 99) ? label + ' · ' + count : label;
+    railHint.textContent = detail?.startsWith(name) ? detail : [name, detail].filter(Boolean).join('\n');
+    railHint.classList.toggle('instant', keyboard);
+    document.body.append(railHint);
+    const box = item.getBoundingClientRect();
+    const height = railHint.offsetHeight;
+    railHint.style.left = item.closest('.sidebar').getBoundingClientRect().right + 6 + 'px';
+    railHint.style.top = Math.max(6, Math.min(innerHeight - height - 6, box.top + (box.height - height) / 2)) + 'px';
+}
+
+app.addEventListener('focusin', showRailHint);
+app.addEventListener('pointerover', showRailHint);
+app.addEventListener('pointerout', event => {
+    const item = event.target.closest('.nav-item');
+    if (item && !item.contains(event.relatedTarget)) hideRailHint();
+});
+app.addEventListener('pointerdown', hideRailHint);
+app.addEventListener('focusout', hideRailHint);
+app.addEventListener('scroll', event => {
+    if (event.target.classList.contains('rail-groups')) hideRailHint();
+}, true);
+window.addEventListener('blur', hideRailHint);
+
 function placeRail() {
     const toggle = app.querySelector('.rail-toggle');
     if (!toggle) {
+        hideRailHint();
         railOverlay = false;
         delete root.dataset.rail;
         return;
@@ -534,7 +578,9 @@ function placeRail() {
     const narrow = narrowWindow();
     if (!narrow || activeDialog) railOverlay = false;
     const compact = narrow ? !railOverlay : railCollapsed;
-    root.dataset.rail = compact ? 'compact' : railOverlay ? 'overlay' : 'wide';
+    const mode = compact ? 'compact' : railOverlay ? 'overlay' : 'wide';
+    if (root.dataset.rail !== mode || activeDialog) hideRailHint();
+    root.dataset.rail = mode;
     toggle.setAttribute('aria-expanded', String(!compact));
     app.querySelector('.workspace').inert = railOverlay;
     if (railOverlay && !app.querySelector('.sidebar').contains(document.activeElement)) toggle.focus();
@@ -548,7 +594,10 @@ function toggleRail() {
     app.querySelector('.rail-toggle').focus({preventScroll: true});
 }
 
-window.addEventListener('resize', placeRail);
+window.addEventListener('resize', () => {
+    hideRailHint();
+    placeRail();
+});
 
 function navigation(side, header) {
     const rail = el('nav', 'sidebar');
@@ -830,6 +879,7 @@ function search(input) {
 document.addEventListener('keydown', event => {
     if (event.isComposing || document.querySelector('.font-dialog[open]')) return;
     const target = event.target;
+    if (event.key === 'Escape') hideRailHint();
     if (event.key === 'Escape' && railOverlay) {
         event.preventDefault();
         toggleRail();
