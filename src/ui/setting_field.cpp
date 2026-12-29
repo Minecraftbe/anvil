@@ -96,10 +96,4 @@ bool text_field(const std::string& label, std::string& value, FieldEdits& edits,
     return false;
 }
 
-std::string shown_flag(bool on) { return on ? tr("on") : tr("off"); }
-
-std::string shown_option(const std::string& label, const std::string& name) { return label.empty() ? name : label; }
-
-std::string shown_key(const std::string& name) { return name.empty() ? std::string(tr("no key")) : name; }
-
 }  // namespace anvil::ui

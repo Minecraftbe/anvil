@@ -3,19 +3,19 @@
 // card"): the origin card, and the pieces of the approval prompt and the zip
 // install dialog around it (the name and version, the fact chips, the footer
 // line, the Details fold and the buttons). The data comes from OriginFacts
-// (plugin_model.hpp). Each app compiles this file with its own Dear ImGui.
+// (plugin_model.hpp).
 #pragma once
 
-#include "ui/forge_widgets.hpp"
 #include "ui/plugin_model.hpp"
-#include "ui/plugin_widgets.hpp"
-
-#include <imgui.h>
+#include "ui/view_types.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+struct ImVec4;
 
 namespace anvil::ui {
 
@@ -34,7 +34,7 @@ struct Run {
 struct OriginCard {
     OriginCase which = OriginCase::NoSource;
     Icon icon = Icon::NoSource;
-    ImVec4 tone = kTextWeak;  // the icon's colour; the title stays `text`, the line `text_weak`
+    std::optional<Tone> tone;  // unset for a neutral icon
     std::string title;
     std::vector<Run> line;
     std::string reason;    // the list's reason, as the team wrote it; "" for none

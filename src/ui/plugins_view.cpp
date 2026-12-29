@@ -2,6 +2,7 @@
 // plugins_tab.cpp when the overlay got the same tab; the Manager's pictures did
 // not change.
 #include "ui/plugins_view.hpp"
+#include "ui/plugins_host.hpp"
 
 #include "i18n/translate.hpp"
 #include "ui/forge_widgets.hpp"
@@ -16,6 +17,8 @@
 #include <string_view>
 
 namespace anvil::ui {
+
+using namespace presentation;
 
 namespace {
 
@@ -66,92 +69,7 @@ void bullet(const std::string& text) {
     wrapped(text);
 }
 
-std::string name_of(const Snapshot& model, const std::string& id) {
-    const PluginSnap* p = find_plugin(model, id);
-    return p != nullptr ? p->name : id;
-}
-
-std::string names_of(const Snapshot& model, const std::vector<std::string>& ids) {
-    std::string out;
-    for (const std::string& id : ids) out += (out.empty() ? "" : ", ") + name_of(model, id);
-    return out;
-}
-
-size_t index_of(const Snapshot& model, std::string_view id) {
-    for (size_t i = 0; i < model.plugins.size(); ++i) {
-        if (model.plugins[i].id == id) return i;
-    }
-    return SIZE_MAX;
-}
-
-size_t setting_index(const PluginSnap& p, std::string_view name) {
-    for (size_t s = 0; s < p.settings.size(); ++s) {
-        if (p.settings[s].name == name) return s;
-    }
-    return SIZE_MAX;
-}
-
-// A module in this game, when it is not simply running (the overlay's second state).
-std::string in_game_text(InGame state) {
-    switch (state) {
-        case InGame::Off: return tr("off in this game");
-        case InGame::OffWithPlugin: return tr("off with its plugin in this game");
-        case InGame::KeptOutOfIronman: return tr("kept out of this game: not allowed in ironman");
-        case InGame::KeptOutOfMultiplayer: return tr("kept out of this game: not allowed in multiplayer");
-        case InGame::Runs: break;
-    }
-    return {};
-}
-
-// A section of the list, untranslated (marked for the catalogs).
-const char* section_name(Origin origin) {
-    switch (origin) {
-        case Origin::FromMod: return i18n::N_("From mods");
-        case Origin::WithAnvil: return i18n::N_("Comes with Anvil");
-        case Origin::Own: break;
-    }
-    return i18n::N_("Your plugins");
-}
-
 }  // namespace
-
-std::string entry_line(const EntryLine& line) {
-    using K = EntryLine::Kind;
-    switch (line.kind) {
-        case K::Off: return tr("off");
-        case K::NeedsPlugin: return trf("off: needs {0}", {line.name});
-        case K::NotInstalled: return trf("off: needs {0}, which is not installed", {line.name});
-        case K::CannotLoad: return tr("cannot load");
-        case K::Failed: return tr("failed");
-        case K::WaitsForApproval: return tr("waits for approval");
-        case K::UpdateWaits: return trf("update {0} waits for approval", {line.name});
-        case K::KeptOutOfIronman: return tr("kept out of ironman");
-        case K::KeptOutOfMultiplayer: return tr("kept out of multiplayer");
-        case K::Withdrawn:
-            switch (line.withdrawal) {
-                case WithdrawalKind::Security: return tr("withdrawn · security problem");
-                case WithdrawalKind::Crash: return tr("withdrawn · crashes the game");
-                case WithdrawalKind::Gameplay: return tr("withdrawn · breaks the game");
-                case WithdrawalKind::Other: break;
-            }
-            return tr("withdrawn");
-        case K::WithdrawnKept: return tr("withdrawn · kept by you");
-        case K::Harmful: return tr("known to be harmful");
-        case K::Held: return tr("known to be harmful · not loaded");
-        case K::Summary: break;
-    }
-    std::string text;
-    const auto add = [&](const std::string& part) { text += (text.empty() ? "" : " · ") + part; };
-    if (line.modules > 0) {
-        add(trf("{0} of {1} modules on", {std::to_string(line.modules_on), std::to_string(line.modules)}));
-    } else if (line.settings > 0) {
-        add(trn("{0} setting|{0} settings", static_cast<long long>(line.settings)));
-    }
-    if (line.changed > 0) add(trf("{0} changed", {std::to_string(line.changed)}));
-    if (text.empty() && line.changes_game) add(tr("changes the game"));
-    if (text.empty()) add(tr("on"));  // the glyph's state in words
-    return text;
-}
 
 ImVec4 entry_color(const EntryLine& line) {
     using K = EntryLine::Kind;
@@ -174,47 +92,7 @@ ImVec4 entry_color(const EntryLine& line) {
     return kTextWeak;
 }
 
-std::string where_sentence(const Switches& s, const Offers& offers) {
-    if (!s.on) return tr("Off: it does not load.");
-    std::string text = s.allow_ironman && s.allow_multiplayer ? tr("Runs in normal games, ironman and multiplayer.")
-                       : s.allow_ironman                    ? tr("Runs in normal games and ironman.")
-                       : s.allow_multiplayer                ? tr("Runs in normal games and multiplayer.")
-                                                            : tr("Runs in normal games.");
-    if (!s.allow_ironman) {
-        text += " " + std::string(offers.ironman ? tr("Kept out of ironman unless you allow it.") : tr("Its author keeps it out of ironman."));
-    }
-    if (!s.allow_multiplayer) {
-        text += " " + std::string(offers.multiplayer ? tr("Kept out of multiplayer unless you allow it.")
-                                                     : tr("Its author keeps it out of multiplayer."));
-    }
-    return text;
-}
-
-std::string switch_word(bool on) { return on ? tr("on") : tr("off"); }
-std::string allow_word(bool on) { return on ? tr("allowed") : tr("not allowed"); }
-
-std::string profile_option_label(const PluginSnap& plugin, const std::string& name, const std::string& label) {
-    if (name == "auto") return trf("Automatic ({0})", {plugin.profile.automatic_label});
-    if (name == "custom") return tr("Custom");
-    return label;
-}
-
 // ---- the lines above the list ---------------------------------------------------------
-
-namespace {
-
-// A pill of the strip says why in its tooltip, as the list entry does.
-const char* look_words(LookItem::Why why) {
-    switch (why) {
-        case LookItem::Why::Harmful: return tr("known to be harmful");
-        case LookItem::Why::WithdrawnSecurity: return tr("withdrawn · security problem");
-        case LookItem::Why::Withdrawn: return tr("withdrawn");
-        case LookItem::Why::Waits: break;
-    }
-    return tr("waits for you");
-}
-
-}  // namespace
 
 void PluginsTab::draw_needs_look(const Snapshot& model) {
     const std::vector<LookItem> items = needs_look(model);
@@ -309,24 +187,6 @@ void PluginsTab::draw_list_lines(const Snapshot& model, PluginsHost& host, const
     end_banner(Tone::Info);
 }
 
-// "It won't load from the next start, and neither will Anvil Map, which needs it."
-std::string revoke_question(const Snapshot& model, const std::vector<std::string>& needed_by) {
-    if (needed_by.empty()) return tr("It won't load from the next start.");
-    std::string names;
-    for (const std::string& id : needed_by) {
-        const PluginSnap* p = find_plugin(model, id);
-        names += (names.empty() ? "" : ", ") + (p != nullptr ? p->name : id);
-    }
-    return trn("It won't load from the next start, and neither will {1}, which needs it.|"
-               "It won't load from the next start, and neither will {1}, which need it.",
-               static_cast<long long>(needed_by.size()), {names});
-}
-
-std::string waits_text(const std::string& update, const std::string& running) {
-    return update.empty() ? std::string(tr("Waits for your approval. It doesn't load yet."))
-                          : trf("Update {0} waits for you. {1} runs until then.", {update, running});
-}
-
 void approval_line(const std::string& date, bool next_start, bool by_list) {
     const float line = ImGui::GetTextLineHeight();
     if (by_list) {
@@ -353,36 +213,6 @@ void approval_line(const std::string& date, bool next_start, bool by_list) {
     }
 }
 
-std::string PluginsHost::disable_label() const { return tr("Disable"); }
-std::optional<ListOptIn> PluginsHost::list_opt_in() const { return std::nullopt; }
-
-Confirm list_on_confirm() {
-    Confirm c;
-    c.title = tr("Approve from the team's list?");
-    c.rows = {{Icon::Listed, tr("Plugin versions on the Anvil team's list load without asking you. The team reads "
-                                "each version's code before adding it, except its own plugins' versions from "
-                                "when the list began.")},
-              {Icon::Folder, tr("It covers the plugin's own folder, not the rest of its mod.")},
-              {Icon::Clock, tr("New versions still wait for you until they're listed.")},
-              {Icon::Pc, tr("It's not a safety guarantee: plugins run with full access to your PC.")}};
-    c.notes = {tr("Anvil downloads the list from GitHub each time the game or Manager starts. GitHub sees your address and "
-                  "when you start, not which plugins or mods you have. If you revoke a plugin yourself, the list won't bring it back.")};
-    c.button = tr("Turn on");
-    c.host_action = [](PluginsHost& host) { host.set_list_opt_in(true); };
-    return c;
-}
-
-Confirm list_off_confirm(size_t approved) {
-    Confirm c;
-    c.title = tr("Stop approving from the list?");
-    c.lines = {trn("The {0} plugin it approved stays approved. You can revoke it in Plugins.|"
-                   "The {0} plugins it approved stay approved. You can revoke them one by one in Plugins.",
-                   static_cast<long long>(approved))};
-    c.button = tr("Turn off");
-    c.host_action = [](PluginsHost& host) { host.set_list_opt_in(false); };
-    return c;
-}
-
 OfferAnswer draw_approved_offer(const std::string& name, const std::string& version, const std::string& plugin_name, bool in_game) {
     OfferAnswer answer = OfferAnswer::None;
     banner("approved", Tone::Good,
@@ -402,16 +232,6 @@ void draw_schema_line(const std::string& newest) {
     ImGui::PushStyleColor(ImGuiCol_Text, kWarn);
     text_wrapped(trf("The team's list needs a newer Anvil. Withdrawals after {0} aren't checked. Update Anvil.", {newest}));
     ImGui::PopStyleColor();
-}
-
-Confirm keep_confirm(const PluginSnap& plugin, size_t index, const std::string& hash) {
-    Confirm c;
-    c.title = trf("Keep using {0} {1}?", {plugin.name, plugin.version});
-    c.lines = {tr("The team found a security problem in it. Anvil will stop reminding you at start; it stays marked in Plugins.")};
-    c.button = tr("Keep it");
-    c.style = ActStyle::Danger;
-    c.host_action = [index, hash](PluginsHost& host) { host.keep_withdrawn(index, hash); };
-    return c;
 }
 
 ModAction draw_mod_approval(const ModApproval& a) {
@@ -1169,56 +989,6 @@ void PluginsTab::draw_setting(const Snapshot& model, size_t i, size_t s, bool di
 
 // ---- confirmations --------------------------------------------------------------------
 
-void PluginsTab::ask(Confirm confirm) {
-    confirm_ = std::move(confirm);
-    confirm_ack_ = false;
-    open_confirm_ = true;
-}
-
-void PluginsTab::ask_edits(const Snapshot& model, const PluginsHost& host, std::string title, std::string button, std::vector<Edit> edits) {
-    Confirm c;
-    c.title = std::move(title);
-    c.button = std::move(button);
-    for (const Edit& e : edits) {
-        const size_t i = index_of(model, e.plugin);
-        if (i == SIZE_MAX) continue;
-        const PluginSnap& p = model.plugins[i];
-        if (e.kind == Edit::Kind::Setting) {
-            if (const size_t s = setting_index(p, e.setting); s != SIZE_MAX) {
-                c.lines.push_back(trf("{0}: {2} (now {1})", {p.settings[s].label, host.shown_value(i, s, p.settings[s].saved),
-                                                         host.shown_value(i, s, e.value)}));
-            }
-            continue;
-        }
-        const ModuleSnap* mod = e.module.empty() ? nullptr : find_module(p, e.module);
-        const std::string what = mod != nullptr ? mod->name : p.name;
-        if (e.which == Which::On) {
-            c.lines.push_back(trf("{0}: {2} (now {1})", {what, switch_word(!e.on), switch_word(e.on)}));
-        } else {
-            c.lines.push_back(trf(e.which == Which::Ironman ? i18n::N_("{0} in ironman: {2} (now {1})") : i18n::N_("{0} in multiplayer: {2} (now {1})"),
-                                  {what, allow_word(!e.on), allow_word(e.on)}));
-        }
-    }
-    c.edits = std::move(edits);
-    c.on_refusal = OnRefusal::GoOn;  // a reset: one refusal leaves the rest to go on
-    ask(std::move(c));
-}
-
-void PluginsTab::ask_turn_on(const Snapshot& model, const Chain& chain) {
-    Confirm c;
-    std::vector<Edit> edits = edits_of(model, chain);
-    c.title = trn("Turn on {0} plugin|Turn on {0} plugins", static_cast<long long>(edits.size()));
-    c.button = c.title;
-    for (const Chain::Step& step : chain.steps) {
-        c.lines.push_back(step.needed_by.empty() ? name_of(model, step.id)
-                                                 : trf("{0}, needed by {1}", {name_of(model, step.id), name_of(model, step.needed_by)}));
-    }
-    for (const std::string& id : chain.missing) c.lines.push_back(trf("{0} is not installed: install it first.", {id}));
-    c.edits = std::move(edits);
-    c.on_refusal = OnRefusal::Stop;  // dependencies first: none is turned on past one that was refused
-    ask(std::move(c));
-}
-
 void PluginsTab::draw_warning(const Snapshot& model, size_t i, PluginsHost& host) {
     const PluginSnap& p = model.plugins[i];
     const OriginFacts* warned = warned_origin(p);
@@ -1350,6 +1120,25 @@ void PluginsTab::draw_confirm(PluginsHost& host) {
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
+}
+
+void ModsHost::draw_facts(std::size_t i) {
+    const PluginSnap& p = model().plugins[i];
+    const std::optional<ModEntry> m = mod_entry(i);
+    if (!m) {
+        // Who made it; the id for authors and bug reports.
+        const LocalFacts local = local_facts(i);
+        if (!local.shown) return;
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        text_wrapped(local.authors.empty() ? trf("id {0}", {p.id}) : trf("id {0}, by {1}", {p.id, local.authors}));
+        ImGui::PopStyleColor();
+        return;
+    }
+    // "by {authors} · from the mod {mod}", then the approval line (design §15, "The detail").
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    text_wrapped(prompt_byline(m->authors, m->mod));
+    ImGui::PopStyleColor();
+    if (const std::optional<ApprovalLine> line = mod_approval_line(*m, p)) approval_line(line->date, line->next_start, line->by_list);
 }
 
 }  // namespace anvil::ui

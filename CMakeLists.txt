@@ -112,8 +112,8 @@ endif()
 # filters, dependency chains and resets, and the one builder of its snapshot
 # from what an app knows of a plugin (plugin_facts.hpp), and "What's new"
 # after an update (whats_new.hpp). No ImGui, no files.
-add_library(anvil_ui_model STATIC src/ui/plugin_model.cpp src/ui/plugin_facts.cpp src/ui/list_origin.cpp
-    src/ui/team_list.cpp src/ui/whats_new.cpp)
+add_library(anvil_ui_model STATIC src/ui/plugin_model.cpp src/ui/plugin_presenter.cpp src/ui/plugin_facts.cpp
+    src/ui/list_origin.cpp src/ui/team_list.cpp src/ui/whats_new.cpp)
 target_include_directories(anvil_ui_model PUBLIC src include)
 # What the team's list says of a plugin, as the model's facts (list_origin.hpp);
 # the builder words a profile's reason and a plan's verdict in the player's language.

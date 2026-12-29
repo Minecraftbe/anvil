@@ -3,15 +3,11 @@
 // the selected plugin's detail with its modules and settings, and the
 // confirmations. The rules come from the view model (plugin_model.hpp); what
 // differs between the apps (how a value is edited and written, what else a
-// plugin's detail says) comes from a PluginsHost. Each app compiles this file
-// with its own Dear ImGui.
+// plugin's detail says) comes from a PluginsHost.
 #pragma once
 
-#include "ui/forge_widgets.hpp"
 #include "ui/origin_view.hpp"
 #include "ui/plugin_model.hpp"
-
-#include <imgui.h>
 
 #include <cstddef>
 #include <functional>
@@ -20,6 +16,16 @@
 #include <vector>
 
 namespace anvil::ui {
+
+// Formatting and selection used in both renderers.
+namespace presentation {
+std::string name_of(const Snapshot& model, const std::string& id);
+std::string names_of(const Snapshot& model, const std::vector<std::string>& ids);
+std::size_t index_of(const Snapshot& model, std::string_view id);
+std::string in_game_text(InGame state);
+const char* section_name(Origin origin);
+const char* look_words(LookItem::Why why);
+}  // namespace presentation
 
 // The list entry's second line in the player's words, and its colour.
 std::string entry_line(const EntryLine& line);

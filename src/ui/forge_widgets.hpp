@@ -37,9 +37,6 @@ inline float meta_size() { return std::round(body_size() * kMetaScale); }
 inline void begin_meta() { ImGui::PushFont(nullptr, meta_size()); }
 inline void end_meta() { ImGui::PopFont(); }
 
-// The four states a banner or a state row says (docs/ui-guidelines.md §3).
-enum class Tone { Good, Warn, Bad, Info };
-
 inline ImVec4 tone_color(Tone tone) {
     switch (tone) {
         case Tone::Good: return kGood;
@@ -327,15 +324,6 @@ inline void tag(const char* text, bool warn = false) {
     ImGui::Dummy(ImVec2(w, line));
 }
 
-// A fact chip under the origin card of the approval prompt and the install
-// dialog: a tag, never a button; its tooltip may explain it where the page says
-// its rule visibly (ui-guidelines §4).
-struct FactChip {
-    std::string text;
-    bool warn = false;
-    std::string tip;  // "" for none
-};
-
 // Fact chips in a row, wrapping onto the next line rather than being clipped.
 inline void fact_chips(const std::vector<FactChip>& chips) {
     for (size_t k = 0; k < chips.size(); ++k) {
@@ -549,13 +537,6 @@ inline bool begin_dialog_captioned(const char* id, const std::string& caption) {
     ImGui::PopStyleColor();
     return true;
 }
-
-// What a dialog's buttons answered this frame.
-enum class DialogAnswer { None, Cancel, Act };
-
-// How the action's button looks: the ember primary for the safe main action;
-// a danger button where the team advises against it, with Cancel as the primary.
-enum class ActStyle { Primary, Danger };
 
 // The buttons of a dialog or a confirmation in a row at the right, [Cancel]
 // [Action] (ui-guidelines §4). `cancel` may be null for a dialog with one

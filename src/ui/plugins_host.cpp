@@ -111,25 +111,6 @@ RevokeQuestion revoke_question_of(const Snapshot& model, std::size_t plugin, boo
     return q;
 }
 
-void ModsHost::draw_facts(std::size_t i) {
-    const PluginSnap& p = model().plugins[i];
-    const std::optional<ModEntry> m = mod_entry(i);
-    if (!m) {
-        // Who made it; the id for authors and bug reports.
-        const LocalFacts local = local_facts(i);
-        if (!local.shown) return;
-        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-        text_wrapped(local.authors.empty() ? trf("id {0}", {p.id}) : trf("id {0}, by {1}", {p.id, local.authors}));
-        ImGui::PopStyleColor();
-        return;
-    }
-    // "by {authors} · from the mod {mod}", then the approval line (design §15, "The detail").
-    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    text_wrapped(prompt_byline(m->authors, m->mod));
-    ImGui::PopStyleColor();
-    if (const std::optional<ApprovalLine> line = mod_approval_line(*m, p)) approval_line(line->date, line->next_start, line->by_list);
-}
-
 void ModsHost::draw_approval(std::size_t i) {
     const std::optional<ModEntry> m = mod_entry(i);
     if (!m) return;

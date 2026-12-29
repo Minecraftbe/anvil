@@ -6,6 +6,7 @@
 
 #include "ui/imgui_colors.hpp"
 #include "ui/plugin_model.hpp"
+#include "ui/view_types.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -16,24 +17,6 @@
 #include <string>
 
 namespace anvil::ui {
-
-// Where a plugin comes from has six shapes, one per meaning (ui-guidelines §3;
-// ui-design-system.md, "Status"), plus two line icons for the origin card and
-// the footer line: the anvil (part of Anvil) and a PC. The caller gives the
-// colour, since a shape keeps its meaning in every tone.
-enum class Icon {
-    Listed,     // shield with a tick: on the Anvil team's list
-    Withdrawn,  // shield with "!"
-    Harmful,    // circle with a slash: known to be harmful
-    Link,       // two links of a chain: the author's link, which nobody checked
-    Clock,      // waits for you; an update not on the list yet
-    NoSource,   // the triangle: no source code, needs a look
-    Anvil,      // comes with Anvil
-    Pc,         // the footer line: plugins run with full access to your PC
-    Folder,     // the plugin's own folder (the opt-in's confirmation)
-    Bell,       // notices: the line of those the stack holds back
-    Close       // a cross: a notice's close button
-};
 
 // Draws `icon` in a square of side `size` with its top-left corner at `at`, on
 // a grid of 32 by 32 like the sidebar's icons.
