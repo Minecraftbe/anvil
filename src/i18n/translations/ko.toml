@@ -9,6 +9,7 @@
 status = "draft"
 
 [text]
+"Menu" = "메뉴"
 "Standard plugins" = "기본 플러그인"
 "Appearance" = "화면 설정"
 "Theme" = "색상 모드"

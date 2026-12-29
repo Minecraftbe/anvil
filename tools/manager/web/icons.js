@@ -1,14 +1,18 @@
 // Original 24-unit symbols. They inherit contrast and focus colours from
 // their control, so badges never rely on a particular theme or font.
 const icons = {
-    Overview: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
-    Plugins: 'M4 14a2.5 2.5 0 1 0 0-5V4h5a2.5 2.5 0 0 1 5 0h5v5a2.5 2.5 0 0 1 0 5v6h-5a2.5 2.5 0 0 0-5 0H4Z',
-    Catalog: 'M4 3h16l2 6a3.34 3.34 0 0 1-6.67 0 3.33 3.33 0 0 1-6.66 0A3.34 3.34 0 0 1 2 9ZM4 12v8h16v-8M8.67 9 10 3m5.33 6L14 3',
-    Crashes: 'M8 5l-2-2m10 2 2-2M6 9H3m18 0h-3m3 5h-3M6 14H3m1 6 3-2m10 0 3 2M6 10c0-7 12-7 12 0v5c0 8-12 8-12 0ZM6 11h12m-6 0v9',
-    Benchmark: 'M4.6 18h14.8a9 9 0 1 0-14.8 0ZM12 14l4-5m-4 4a1 1 0 1 1 0 2 1 1 0 1 1 0-2Z',
-    Log: 'M5 3h11l4 4v14H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm4 6h5m-5 4h7m-7 4h4',
-    Appearance: 'M12 3C7 3 2 6.6 2 12a9.5 9.5 0 0 0 10 9c3 0 1.6-2.7 1.5-3.8-.1-1.7.9-2.2 2.2-2.2H17c3 0 5-2.3 5-5 0-4-5-7-10-7ZM6 12h.4M9 8h.4M14 7h.4M18 10h.4',
-    About: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 11v5m0-9v.4',
+    Overview: 'M3.5 11.4q0-1.2 1-2L10.65 4a2.1 2.1 0 0 1 2.7 0l6.15 5.4q1 .8 1 2v7.1a2 2 0 0 1-2 2H15V15a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5.5H5.5a2 2 0 0 1-2-2Z',
+    Plugins: 'M5 4.5h4a2.5 2.5 0 0 1 5 0h3.5A1.5 1.5 0 0 1 19 6v3.5a2.5 2.5 0 0 1 0 5V19a1.5 1.5 0 0 1-1.5 1.5H14a2.5 2.5 0 0 0-5 0H5A1.5 1.5 0 0 1 3.5 19v-4.5a2.5 2.5 0 0 0 0-5V6A1.5 1.5 0 0 1 5 4.5Z',
+    Catalog: 'M5 3.5h3.5Q10 3.5 10 5v3.5Q10 10 8.5 10H5q-1.5 0-1.5-1.5V5Q3.5 3.5 5 3.5Zm10.5 0H19q1.5 0 1.5 1.5v3.5Q20.5 10 19 10h-3.5Q14 10 14 8.5V5q0-1.5 1.5-1.5ZM5 14h3.5q1.5 0 1.5 1.5V19q0 1.5-1.5 1.5H5q-1.5 0-1.5-1.5v-3.5Q3.5 14 5 14Zm10.5 0H19q1.5 0 1.5 1.5V19q0 1.5-1.5 1.5h-3.5Q14 20.5 14 19v-3.5q0-1.5 1.5-1.5Z',
+    Crashes: 'M9.5 5.8 7 3.2m7.5 2.6L17 3.2M6 10a6 6 0 0 1 12 0v5a6 6 0 0 1-12 0ZM6 10h12m-6 0v10.5M3 7l3.2 2.5M3 14h3m-3 6 3.8-2.2M21 7l-3.2 2.5M21 14h-3m3 6-3.8-2.2',
+    Benchmark: 'M4.8 19a9.5 9.5 0 1 1 14.4 0ZM12 14l4.4-5.3M13.3 14.2a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 1 1 2.6 0Z',
+    Log: 'M6 3h8l5 5v11q0 2-2 2H6q-2 0-2-2V5q0-2 2-2ZM14 3v4q0 1 1 1h4M8 12h7m-7 4h5',
+    Appearance: 'M12 3C6.5 3 2 7 2 12a9.6 9.6 0 0 0 10 9c2.2 0 2.5-1.7 1.8-3.2-.8-1.7 0-2.8 2.1-2.8h1.4C20 15 22 12.8 22 10c0-3.7-4.3-7-10-7ZM6.2 12h.65M8.6 8h.65M13 7.2h.65M17 10h.65',
+    About: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 11v5m0-9v.45',
+    menu: 'M3.5 6h17m-17 6h17m-17 6h17',
+    collapse: 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM9 4v16m7.5-10.5L14 12l2.5 2.5',
+    ship: 'M11.4 1.5q.8-.8.8.5v10H3.5Zm2.5 3 6.7 7h-6.7ZM1.2 14.2h21.6l-4.1 4.3q-1.4.6-3.7-.7-3 1.8-6 0-2.3 1.3-4 .6Zm.1 5q2.8 1.7 5.75.7L9 19q3 1.9 6 0l1.7.9q3.2 1 6-.7v2.1c-2.4 1.2-5.3 1.2-7.7 0q-3 1.4-6 0a9 9 0 0 1-7.7 0Z',
+    compass: 'M12 2.7a9.3 9.3 0 1 0 .001 0ZM12 1.2a10.8 10.8 0 1 0 .001 0ZM12 4.8a7.2 7.2 0 1 0 .001 0ZM12 0l2.1 10 9.9 2-9.9 2L12 24 9.9 14 0 12l9.9-2ZM12 0v24M0 12h24M3.5 3.5l6.4 6.4m4.2 4.2 6.4 6.4M20.5 3.5l-6.4 6.4m-4.2 4.2-6.4 6.4M5.6 5.6l6.4 2 6.4-2-2 6.4 2 6.4-6.4-2-6.4 2 2-6.4Z',
     play: 'M6.5 4.4a1 1 0 0 1 1.54-.85l12.15 7.6a1 1 0 0 1 0 1.7L8.04 20.44a1 1 0 0 1-1.54-.85Z',
     download: 'M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3',
     good: 'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM7.5 12l3.2 3.3 6-6.4',
@@ -50,14 +54,28 @@ Object.assign(icons, {
     'count-loads': icons.Plugins, 'count-changes': icons.game, 'count-looks': icons.warn,
 });
 
-function icon(name) {
+// Selected destinations use solid silhouettes. Cutouts keep the symbols
+// recognisable in high contrast and on the narrow rail.
+const solidIcons = {
+    Overview: icons.Overview,
+    Plugins: icons.Plugins,
+    Catalog: icons.Catalog,
+    Crashes: 'M12 4c1 0 1.8.2 2.7.5L17 2.2l1.4 1.4-2 2a7 7 0 0 1 2 2.8l2.6-2 1.2 1.6-3.4 2.6V13H22v2h-3.2c0 .8-.1 1.4-.4 2.1l3.7 2.1-1 1.8-3.6-2.1a6.8 6.8 0 0 1-11 0L2.9 21l-1-1.8 3.7-2.1a7 7 0 0 1-.4-2.1H2v-2h3.2v-2.4L1.8 8 3 6.4l2.6 2a7 7 0 0 1 2-2.8l-2-2L7 2.2l2.3 2.3A7 7 0 0 1 12 4ZM8 9.5v1.8h3.1V19h1.8v-7.7H16V9.5Z',
+    Benchmark: 'M4.4 20a10.5 10.5 0 1 1 15.2 0Zm5.8-7.5a2.38 2.38 0 1 0 3.9 2.6l3.6-7.7Z',
+    Log: 'M6 2h8.5L20 7.5V19a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Zm7.5 2v4H18ZM7 11v2h9v-2Zm0 4v2h6v-2Z',
+    Appearance: 'M12 2C6 2 1.4 6.5 1.4 12A10.5 10.5 0 0 0 12 22c2.8 0 3.7-2.2 2.6-4.5-.5-1 .1-1.6 1.5-1.6h1.2c3.4 0 5.5-2.6 5.5-5.8C22.8 5.8 18.1 2 12 2ZM5 12a1.4 1.4 0 1 1 2.8 0A1.4 1.4 0 1 1 5 12Zm2.5-4.1a1.4 1.4 0 1 1 2.8 0 1.4 1.4 0 1 1-2.8 0ZM12 7a1.4 1.4 0 1 1 2.8 0A1.4 1.4 0 1 1 12 7Zm4 3a1.4 1.4 0 1 1 2.8 0 1.4 1.4 0 1 1-2.8 0Z',
+    About: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Zm-11 5h2v-6.5h-2Zm-.2-9.7a1.2 1.2 0 1 1 2.4 0 1.2 1.2 0 1 1-2.4 0Z',
+};
+
+function icon(name, solid = false) {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('class', 'icon i-' + name);
     const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', icons[name] || icons.info);
+    path.setAttribute('d', (solid && solidIcons[name]) || icons[name] || icons.info);
+    if (solid) path.setAttribute('fill-rule', 'evenodd');
     svg.append(path);
     return svg;
 }

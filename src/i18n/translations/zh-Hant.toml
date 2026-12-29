@@ -9,6 +9,7 @@
 status = "draft"
 
 [text]
+"Menu" = "選單"
 "Standard plugins" = "標準插件"
 "Appearance" = "外觀"
 "Theme" = "主題"

@@ -10,6 +10,7 @@
 status = "checked"
 
 [text]
+"Menu" = { text = "Menu", status = "draft" }
 "Standard plugins" = { text = "Standardowe wtyczki", status = "draft" }
 "Appearance" = { text = "Wygląd", status = "draft" }
 "Theme" = { text = "Motyw", status = "draft" }

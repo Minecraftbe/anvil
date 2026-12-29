@@ -9,6 +9,7 @@
 status = "draft"
 
 [text]
+"Menu" = "Menü"
 "Standard plugins" = "Standard-Plugins"
 "Appearance" = "Darstellung"
 "Theme" = "Design"

@@ -14,6 +14,10 @@ let searchTimer;
 let pendingInput;
 let selectedEntry = '';
 let revealSelection = false;
+// Keep the wide-window choice for this session. A narrow window can
+// temporarily show the labels without changing the page underneath.
+let railCollapsed = false;
+let railOverlay = false;
 const pages = new Map();
 const folds = new Map();
 const controls = new Map();
@@ -84,9 +88,10 @@ function button(item) {
 function nav(item) {
     const node = control(item, 'nav-item');
     if (item.selected) node.setAttribute('aria-current', 'page');
+    if (item.detail) node.setAttribute('aria-description', item.detail);
     node.title = item.detail ? item.label + '\n' + item.detail : item.label;
     const count = item.count && el('span', 'badge ' + (item.style || ''), item.count);
-    return append(node, icon(item.icon), el('span', 'label', item.label), count);
+    return append(node, icon(item.icon, item.selected), el('span', 'label', item.label), count);
 }
 
 function entry(item) {
@@ -515,26 +520,73 @@ function renderItem(item) {
     }
 }
 
+function narrowWindow() {
+    return app.clientWidth < 53 * config.size;
+}
+
+function placeRail() {
+    const toggle = app.querySelector('.rail-toggle');
+    if (!toggle) {
+        railOverlay = false;
+        delete root.dataset.rail;
+        return;
+    }
+    const narrow = narrowWindow();
+    if (!narrow || activeDialog) railOverlay = false;
+    const compact = narrow ? !railOverlay : railCollapsed;
+    root.dataset.rail = compact ? 'compact' : railOverlay ? 'overlay' : 'wide';
+    toggle.setAttribute('aria-expanded', String(!compact));
+    app.querySelector('.workspace').inert = railOverlay;
+    if (railOverlay && !app.querySelector('.sidebar').contains(document.activeElement)) toggle.focus();
+}
+
+function toggleRail() {
+    if (!app.querySelector('.sidebar') || document.querySelector('dialog[open]')) return;
+    if (narrowWindow()) railOverlay = !railOverlay;
+    else railCollapsed = !railCollapsed;
+    placeRail();
+    app.querySelector('.rail-toggle').focus({preventScroll: true});
+}
+
+window.addEventListener('resize', placeRail);
+
+function navigation(side, header) {
+    const rail = el('nav', 'sidebar');
+    rail.setAttribute('aria-label', config.label);
+    const toggle = append(el('button', 'rail-toggle'), icon('menu'), icon('collapse'));
+    toggle.type = 'button';
+    toggle.title = side.label + ' (Ctrl+B)';
+    toggle.setAttribute('aria-label', side.label);
+    toggle.setAttribute('aria-keyshortcuts', 'Control+B');
+    toggle.setAttribute('aria-controls', 'rail-groups');
+    const wordmark = append(el('span', 'wordmark', 'Anvil '), el('span', '', 'Manager'));
+    const brand = append(el('div', 'brand'), mark(), wordmark, toggle);
+    const groups = el('div', 'rail-groups');
+    groups.id = 'rail-groups';
+    rail.append(brand, groups);
+    for (const item of side.children) {
+        if (item.kind === 'button' || item.kind === 'status') {
+            header.append(renderItem(item));
+        } else if (item.kind === 'game') {
+            const footer = append(el('div', 'game'), icon('compass'), icon('ship'), copy(item.label, item.detail));
+            footer.title = [item.label, item.detail, item.tip].filter(Boolean).join('\n');
+            rail.append(footer);
+        } else {
+            const section = renderItem(item);
+            if (item.label) {
+                section.setAttribute('role', 'group');
+                section.setAttribute('aria-label', item.label);
+            }
+            groups.append(section);
+        }
+    }
+    return rail;
+}
+
 function shell(side, page) {
     const windowBody = el('div', 'shell' + (side ? '' : ' first-run'));
     const header = append(el('header', 'top-bar'), el('h1', '', page.label));
-    if (side) {
-        const nav = el('nav', 'sidebar');
-        const brand = append(el('div', 'brand'), mark(), el('span', '', 'Anvil'), el('span', '', 'Manager'));
-        nav.append(brand);
-        for (const item of side.children) {
-            if (item.kind === 'button' || item.kind === 'status') {
-                header.append(renderItem(item));
-            } else if (item.kind === 'game') {
-                const footer = append(el('div', 'game'), icon(item.icon), copy(item.label, item.detail));
-                footer.title = [item.label, item.detail, item.tip].filter(Boolean).join('\n');
-                nav.append(footer);
-            } else {
-                nav.append(renderItem(item));
-            }
-        }
-        windowBody.append(nav);
-    }
+    if (side) windowBody.append(navigation(side, header), el('div', 'rail-scrim'));
     const main = el('main', 'page ' + page.style);
     main.tabIndex = -1;
     main.setAttribute('aria-label', page.label);
@@ -641,6 +693,8 @@ function draw(message) {
     if (!app.firstChild) app.append(frame);
     else if (app.firstChild.className !== frame.className) app.firstChild.replaceWith(frame);
     else sync(app.firstChild, frame);
+    if (changed) railOverlay = false;
+    placeRail();
 
     const main = app.querySelector('main');
     if (changed) {
@@ -726,9 +780,17 @@ function submitInput(input) {
 }
 
 app.addEventListener('click', event => {
+    if (event.target.closest('.rail-toggle, .rail-scrim')) {
+        toggleRail();
+        return;
+    }
     const node = event.target.closest('button[data-action]');
     if (!node || node.disabled || sending) return;
     const item = controls.get(Number(node.dataset.action));
+    if (item.kind === 'nav' && railOverlay) {
+        railOverlay = false;
+        placeRail();
+    }
     if (item.kind === 'select' && item.style === 'font') openFonts(item, node);
     else send(item.action);
 });
@@ -768,7 +830,18 @@ function search(input) {
 document.addEventListener('keydown', event => {
     if (event.isComposing || document.querySelector('.font-dialog[open]')) return;
     const target = event.target;
-    if (event.ctrlKey && event.key.toLowerCase() === 'f' && !activeDialog) {
+    if (event.key === 'Escape' && railOverlay) {
+        event.preventDefault();
+        toggleRail();
+        return;
+    }
+    if (!activeDialog && event.ctrlKey && !event.altKey && !event.shiftKey &&
+        event.key.toLowerCase() === 'b' && app.querySelector('.sidebar')) {
+        event.preventDefault();
+        if (!event.repeat) toggleRail();
+        return;
+    }
+    if (event.ctrlKey && event.key.toLowerCase() === 'f' && !railOverlay && !activeDialog) {
         const search = app.querySelector('.master input[type="search"]');
         if (search) {
             event.preventDefault();

@@ -836,7 +836,7 @@ void ManagerApp::draw() {
 }
 
 void ManagerApp::draw_sidebar() {
-    group("sidebar");
+    group("sidebar", tr("Menu"));
     // Play EU4: the window's main action.
     const bool no_game = snapshot_ && !snapshot_->folder.error.empty();  // nothing here to start
     // It yields to the update card (Forge 2 §6.2): plain while an update is offered, runs or failed, and
@@ -866,7 +866,7 @@ void ManagerApp::draw_sidebar() {
     state_row(look.total() == 0 ? Tone::Good : look.bad ? Tone::Bad : Tone::Warn,
               look.total() == 0 ? tr("Nothing waits for you")
                                 : trn("{0} plugin needs a look|{0} plugins need a look", static_cast<long long>(look.total())));
-    // The pages in three groups parted by a gap: what a player uses, the tools, About.
+    // Game pages and tools have named sections. Preferences stay in the footer.
     // While a benchmark series runs, every page but Benchmark is locked.
     // While an Anvil update runs, every page but Overview, where its card is (no series starts meanwhile).
     const bool locked = benchmark_.busy();
@@ -882,7 +882,7 @@ void ManagerApp::draw_sidebar() {
         if (count) item.set("count", count);
         if (ui::document.action(enabled)) page_ = id;
     };
-    group("destinations");
+    group("destinations", tr("Game"));
     entry(N_("Overview"), update.offered() ? 1 : 0,
           update.offered() ? trf("Anvil {0} is ready to install", {update.to}) : std::string());
     entry(N_("Plugins"), look.total(),
@@ -890,7 +890,8 @@ void ManagerApp::draw_sidebar() {
                                   {std::to_string(look.waits), std::to_string(look.warned)}) : std::string(),
           look.bad ? "bad" : "warn");
     entry(N_("Catalog"), updates);
-    line();
+    end();
+    group("destinations tools", tr("Tools"));
     entry(N_("Crashes"), crashed, crashed ? std::string(tr("The game crashed last time")) : std::string(), "bad");
     entry(N_("Benchmark"));
     entry(N_("Log"));
