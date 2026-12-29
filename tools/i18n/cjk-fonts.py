@@ -1,4 +1,4 @@
-"""Writes the overlay's and the Manager's CJK fonts (src/i18n/fonts/README.md).
+"""Writes the overlay's CJK fonts for the shared UI catalog (src/i18n/fonts/README.md).
 
 Each font is the subset of one Source Han Sans Regular face that holds the
 characters beyond the Latin font of the language's texts: its catalog
@@ -171,12 +171,10 @@ def main() -> int:
         chars = (catalog_characters(code) | plugin_catalog_characters(code) | plugin_characters(code)
                  | whats_new_characters(code))
         font = collection.fonts[index]
-        options = subset.Options()
+        options = subset.Options(name_IDs=["*"], name_languages=["*"])
         options.layout_features = []
         options.hinting = False
         options.notdef_outline = True
-        options.name_IDs = ["*"]
-        options.name_languages = ["*"]
         options.drop_tables += ["VORG", "vhea", "vmtx", "BASE", "GDEF", "GSUB", "GPOS", "meta", "DSIG"]
         subsetter = subset.Subsetter(options)
         subsetter.populate(unicodes=sorted(chars))

@@ -1,10 +1,11 @@
-# The CJK fonts of the overlay and the Manager
+# CJK fonts for the in-game overlay
 
-The overlay and the Manager draw Latin text with Segoe UI from Windows (or ImGui's own
-font). Chinese, Japanese and Korean come from these four fonts, which `fonts.rc` links into
-`anvil_overlay.dll`, `AnvilManager.exe` and `anvil_i18n_tests.exe` (design §15). Only the
-player's language's font is loaded, merged into the Latin font, and ImGui rasterizes a glyph
-when a text first needs it. A character the font does not have is drawn as a missing glyph.
+The overlay draws Latin text with Segoe UI from Windows or ImGui's own font.
+`fonts.rc` links these four subsets into `anvil_overlay.dll` and `anvil_i18n_tests.exe`.
+ImGui merges the player's language into the Latin font and rasterizes each glyph
+on demand. The WebView2 Manager uses installed Windows fonts and language-specific
+fallbacks. It carries the overlay in its installation package and needs no second
+copy of the subsets for its own window.
 
 | File | Language | Face of Source Han Sans 2.005R |
 | --- | --- | --- |
@@ -13,11 +14,11 @@ when a text first needs it. A character the font does not have is drawn as a mis
 | `anvil-cjk-jp.otf` | Japanese (`translations/ja.toml`) | J Regular |
 | `anvil-cjk-kr.otf` | Korean (`translations/ko.toml`) | K Regular |
 
-Each is a subset with the characters beyond Latin Extended-A of the language's texts (a few
-hundred, 45–140 KB): its catalog, the summaries and notes of `catalog/plugins.json` (the
-Catalog page) and Anvil's own plugins, whose `translations/<code>.toml` (descriptions and
-settings), panels' tables of words (`src/texts.cpp`) and "What's new" lines (`whats-new.json`) the
-overlay and the Manager draw with the same font. The subsets have no hinting and no OpenType layout, which ImGui does not use. A
+Each subset covers characters beyond Latin Extended-A in the shared catalog,
+including Manager labels and the summaries and notes in `catalog/plugins.json`.
+It also covers the bundled plugins' descriptions and settings in `translations/<code>.toml`,
+the panels' word tables in `src/texts.cpp` and the lines in `whats-new.json`.
+The subsets omit hinting and OpenType layout, which ImGui does not use. A
 region's own face gives each language its own forms of the ideographs it shares with the
 others.
 
@@ -40,8 +41,7 @@ of the release's `01_SourceHanSans.ttc.zip`, which the script checks by SHA-256 
 4.55.3):
 
 ```
-pip install fonttools==4.55.3
-python -I tools/i18n/cjk-fonts.py <folder>/SourceHanSans.ttc
+uv run --isolated --python 3.12 --no-python-downloads --with fonttools==4.55.3 python -I tools/i18n/cjk-fonts.py <folder>/SourceHanSans.ttc
 ```
 
 The script prints each font's characters, glyphs and size; commit the fonts with the texts.

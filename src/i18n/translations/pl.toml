@@ -10,6 +10,28 @@
 status = "checked"
 
 [text]
+"Standard plugins" = { text = "Standardowe wtyczki", status = "draft" }
+"Appearance" = { text = "Wygląd", status = "draft" }
+"Theme" = { text = "Motyw", status = "draft" }
+"Light" = { text = "Jasny", status = "draft" }
+"Dark" = { text = "Ciemny", status = "draft" }
+"System" = { text = "Systemowy", status = "draft" }
+"Accent color" = { text = "Kolor akcentu", status = "draft" }
+"Lavender" = { text = "Lawendowy", status = "draft" }
+"Sky blue" = { text = "Błękitny", status = "draft" }
+"Mint" = { text = "Miętowy", status = "draft" }
+"Peach" = { text = "Brzoskwiniowy", status = "draft" }
+"Rose" = { text = "Różowy", status = "draft" }
+"Teal" = { text = "Morski", status = "draft" }
+"Typography" = { text = "Typografia", status = "draft" }
+"Font" = { text = "Czcionka", status = "draft" }
+"Font size" = { text = "Rozmiar", status = "draft" }
+"Font weight" = { text = "Grubość", status = "draft" }
+"Regular" = { text = "Zwykła (400)", status = "draft" }
+"Semibold" = { text = "Półgruba (600)", status = "draft" }
+"Bold" = { text = "Gruba (700)", status = "draft" }
+"Search fonts" = { text = "Szukaj czcionek", status = "draft" }
+"No matching fonts" = { text = "Brak pasujących czcionek", status = "draft" }
 "(input)" = "(klawiatura/mysz)"
 "(not readable)" = "(nie da się odczytać)"
 "(the report's text cannot be read)" = "(nie da się odczytać tekstu raportu)"
@@ -269,7 +291,7 @@ status = "checked"
 "Check again" = "Sprawdź ponownie"
 "Check it before you post it. If a plugin is skipped or named in a crash, report it to that plugin's author instead." = "Przejrzyj go przed wysłaniem. Jeśli wtyczka jest pominięta albo wymieniona przy awarii, zgłoś to raczej autorowi tej wtyczki."
 "Check now" = "Sprawdź teraz"
-"Chinese, Japanese and Korean text uses subsets of Source Han Sans by Adobe (SIL Open Font License 1.1, Reserved Font Name 'Source'). The license is in anvil/docs/third-party after installing." = "Teksty chińskie, japońskie i koreańskie używają podzbiorów kroju Source Han Sans firmy Adobe (SIL Open Font License 1.1, zastrzeżona nazwa kroju „Source”). Licencja jest po instalacji w anvil/docs/third-party."
+"The in-game panel displays Chinese, Japanese and Korean with subsets of Source Han Sans by Adobe (SIL Open Font License 1.1, Reserved Font Name 'Source'). The license is in anvil/versions/{0}/docs/third-party after installing." = { text = "Teksty chińskie, japońskie i koreańskie w panelu gry używają podzbiorów kroju Source Han Sans firmy Adobe (SIL Open Font License 1.1, zastrzeżona nazwa kroju „Source”). Licencja jest po instalacji w anvil/versions/{0}/docs/third-party.", status = "draft" }
 "Choose the Europa Universalis IV folder (the one with eu4.exe)" = "Wybierz folder Europa Universalis IV (ten z eu4.exe)"
 "Choose the Europa Universalis IV folder: the one with eu4.exe." = "Wybierz folder Europa Universalis IV: ten, w którym jest eu4.exe."
 "Choose the folder..." = "Wybierz folder..."
@@ -301,10 +323,10 @@ status = "checked"
 "Custom" = { text = "Własny", status = "draft" }
 "Custom: your own choices. They differ from {1} in {0} place.|Custom: your own choices. They differ from {1} in {0} places." = { text = "Własny: twoje własne wybory. Różnią się od {1} w {0} miejscu.|Własny: twoje własne wybory. Różnią się od {1} w {0} miejscach.|Własny: twoje własne wybory. Różnią się od {1} w {0} miejscach.", status = "draft" }
 "Custom: your own choices. They match {0} now." = { text = "Własny: twoje własne wybory. Teraz są takie same jak {0}.", status = "draft" }
-"Dear ImGui, miniz, toml++ and Zydis (MIT License). Their license texts are in anvil/docs/third-party after installing." = "Dear ImGui, miniz, toml++ i Zydis (licencja MIT). Teksty ich licencji są po instalacji w anvil/docs/third-party."
+"Dear ImGui, miniz, toml++ and Zydis (MIT License). Their license texts are in anvil/versions/{0}/docs/third-party after installing." = { text = "Dear ImGui, miniz, toml++ i Zydis (licencja MIT). Teksty ich licencji są po instalacji w anvil/versions/{0}/docs/third-party.", status = "draft" }
 "Default: {0}" = { text = "Domyślnie: {0}", status = "draft" }
 "Details" = "Szczegóły"
-"Direct3D 11 is not available on this computer." = "Direct3D 11 nie jest dostępny na tym komputerze."
+"Anvil Manager could not open the window. Install or repair Microsoft Edge WebView2 Runtime, then try again." = { text = "Anvil Manager nie może otworzyć okna. Zainstaluj lub napraw środowisko Microsoft Edge WebView2 Runtime i spróbuj ponownie.", status = "draft" }
 "Disable" = { text = "Wyłącz", status = "draft" }
 "Disable at the next start" = { text = "Wyłącz od następnego uruchomienia", status = "draft" }
 "Disable {0} at the next start" = "Wyłącz {0} od następnego uruchomienia"
