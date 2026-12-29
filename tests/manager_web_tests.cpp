@@ -71,4 +71,34 @@ TEST_CASE("Manager dialogs exclude background actions and keep text as data", "[
     view.finish_action();
 }
 
+TEST_CASE("Manager rejects an old confirmation when the dialog or its target changes", "[manager_web]") {
+    View view;
+    auto draw = [&](std::string_view dialog, std::string_view target, bool enabled) {
+        view.begin();
+        REQUIRE(view.enter_dialog(dialog, "Confirm", ""));
+        view.add("button", "Remove", target);
+        const bool clicked = view.action(enabled);
+        view.leave_dialog();
+        return clicked;
+    };
+    view.open("remove");
+    CHECK_FALSE(draw("remove", "first", true));
+    REQUIRE(view.publish());
+    REQUIRE(view.accept(R"({"rev":1,"action":0})"));
+    view.open("replacement");
+    CHECK_FALSE(draw("replacement", "first", true));
+    view.finish_action();
+    CHECK_FALSE(draw("replacement", "first", true));
+    REQUIRE(view.publish());
+    CHECK_FALSE(view.accept(R"({"rev":1,"action":0})"));
+    REQUIRE(view.accept(R"({"rev":2,"action":0})"));
+    CHECK_FALSE(draw("replacement", "second", true));
+    view.finish_action();
+    CHECK_FALSE(draw("replacement", "second", true));
+    REQUIRE(view.publish());
+    REQUIRE(view.accept(R"({"rev":3,"action":0})"));
+    CHECK_FALSE(draw("replacement", "second", false));
+    view.finish_action();
+}
+
 }  // namespace
