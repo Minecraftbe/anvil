@@ -93,6 +93,7 @@ function entry(item) {
     const node = control(item, 'entry');
     node.dataset.key = item.key || item.label;
     node.setAttribute('aria-pressed', !!item.selected);
+    if (item.listed) node.setAttribute('aria-description', item.listed);
     const words = copy(item.label, item.detail);
     if (item.match) words.append(el('span', 'match-label', item.match));
     if (item.pending) words.prepend(el('span', 'pending-dot'));
@@ -151,7 +152,7 @@ function field(item) {
     for (const attr of ['min', 'max', 'step']) if (item[attr] != null) input[attr] = item[attr];
     if (item.style === 'search') {
         input.placeholder = item.label;
-        return append(el('label', 'search'), icon('search'), input);
+        return append(el('label', 'search'), icon('search'), input, el('span', 'search-label', item.label));
     }
     input.placeholder = item.detail || '';
     return append(el('label', 'field ' + item.style), el('span', 'field-label', item.label), input);
@@ -215,7 +216,10 @@ function openFonts(item, opener) {
         });
         if (!list.childElementCount) list.append(el('p', 'muted', item.empty));
         index = Math.max(0, [...list.children].findIndex(node => Number(node.dataset.value) === item.value));
-        if (list.children[index]?.matches('button')) list.children[index].tabIndex = 0;
+        if (list.children[index]?.matches('button')) {
+            list.children[index].tabIndex = 0;
+            if (modal.open) list.children[index].scrollIntoView({block: 'center'});
+        }
     }
     search.oninput = populate;
     list.onfocusin = event => {
@@ -228,7 +232,9 @@ function openFonts(item, opener) {
         event.preventDefault();
         if (event.key === 'Enter') list.children[index]?.click();
         else {
-            index = Math.max(0, Math.min(list.childElementCount - 1, index + (event.key === 'ArrowUp' ? -1 : 1)));
+            if (event.target !== search) {
+                index = Math.max(0, Math.min(list.childElementCount - 1, index + (event.key === 'ArrowUp' ? -1 : 1)));
+            }
             list.children[index].focus();
         }
     };
@@ -327,16 +333,23 @@ function chart(item) {
 function sections(items) {
     const tree = [];
     const stack = [tree];
+    const scopes = [[]];
     for (const item of items) {
         if (item.kind === 'end') {
             if (stack.length < 2) throw new Error('Unexpected group end');
             stack.pop();
+            scopes.pop();
             continue;
         }
         stack.at(-1).push(item);
         if (['group', 'page', 'details', 'dialog', 'module'].includes(item.kind)) {
             item.children = [];
             stack.push(item.children);
+            // A dialog has its own disclosures. Opening it must not change
+            // the keys or scroll positions of the page behind it.
+            item.scope = scopes.at(-1);
+            const local = ['details', 'dialog', 'module'].includes(item.kind);
+            scopes.push(local ? [...item.scope, item.id || item.label] : item.scope);
         }
     }
     if (stack.length !== 1) throw new Error('Missing group end');
@@ -355,7 +368,7 @@ function fold(item) {
     const module = item.kind === 'module';
     const node = el('details', item.style || '');
     const section = item.style === 'plugin-section';
-    const key = JSON.stringify([activePage, activeDialog?.id, section ? '' : selectedEntry,
+    const key = JSON.stringify([activePage, item.scope, section ? '' : selectedEntry,
         item.id || item.label, module ? 'module' : 'details']);
     node.dataset.fold = key;
     node.open = folds.has(key) ? folds.get(key) : !!item.expanded;
@@ -367,10 +380,29 @@ function fold(item) {
         for (const mark of item.marks) header.append(append(el('span', 'issue'), icon(mark.icon), el('span', '', mark.count)));
     }
     const contents = renderInto(el('div', 'fold-body'), item.children);
+    if (revealSelection && contents.querySelector('.setting.match, .module.match')) node.open = true;
     append(node, header, contents);
     if (!module) return node;
     header.title = item.id;
-    return append(el('div', 'module'), node, switched(item, item.label + ' ' + item.state, item.state));
+    return append(el('div', item.reveal ? 'module match' : 'module'), node,
+        switched(item, item.label + ' ' + item.state, item.state));
+}
+
+// The shared C++ model determines the results. Mark the literal match
+// with text nodes so punctuation, markup and file names remain plain text.
+function markMatches(frame, query) {
+    if (!query) return;
+    const needle = query.toLowerCase();
+    const labels = frame.querySelectorAll('.entry .label, .match-label, .detail-title h3, .module.match > details > summary .label, ' +
+        '.setting.match .field-label, .setting.match .switch .label, .setting.match .help');
+    for (const label of labels) {
+        if (label.childElementCount) continue;
+        const text = label.textContent;
+        const start = text.toLowerCase().indexOf(needle);
+        if (start < 0) continue;
+        const end = start + query.length;
+        label.replaceChildren(text.slice(0, start), el('mark', '', text.slice(start, end)), text.slice(end));
+    }
 }
 
 function renderGroup(item) {
@@ -383,6 +415,11 @@ function renderGroup(item) {
     else if (item.icon) group.append(icon(item.icon));
     if (item.detail) group.append(el('p', 'detail', item.detail));
     renderInto(group, item.children);
+    if (group.classList.contains('detail-title')) {
+        const name = group.querySelector('h3')?.textContent;
+        const toggle = group.querySelector('[role="switch"]');
+        if (name && toggle) toggle.setAttribute('aria-label', name);
+    }
     if (item.style === 'master' && group.firstElementChild?.classList.contains('search')) {
         const results = el('div', 'results');
         results.append(...[...group.children].slice(1));
@@ -598,6 +635,7 @@ function draw(message) {
     root.style.setProperty('--weight', config.weight);
     root.style.setProperty('--family', JSON.stringify(config.family));
     const frame = shell(side, page);
+    markMatches(frame, find?.value);
     if (!app.firstChild) app.append(frame);
     else if (app.firstChild.className !== frame.className) app.firstChild.replaceWith(frame);
     else sync(app.firstChild, frame);
@@ -627,6 +665,11 @@ function draw(message) {
         const bounds = master.getBoundingClientRect();
         const box = selected.getBoundingClientRect();
         if (box.bottom > bounds.bottom || box.top < bounds.top) master.scrollTop += box.top - bounds.top - 12;
+    }
+    if (revealSelection && find?.value) {
+        const panel = main.querySelector('.panes > .detail');
+        const match = panel?.querySelector('.setting.match, .module.match');
+        if (match) panel.scrollTop += match.getBoundingClientRect().top - panel.getBoundingClientRect().top - 20;
     }
     if (oldModal && (!dialog || oldModal.dataset.dialog !== dialog.id)) {
         oldModal.close();

@@ -465,6 +465,12 @@ details[open] > summary > .i-down { transform: rotate(0); }
     border-color: transparent; color: var(--muted);
 }
 .search .input { color: var(--text); padding-inline: 0; min-height: 2.54rem; }
+.search-label {
+    position: absolute; left: 2.71rem; top: .17rem; font-size: .64rem;
+    line-height: 1.2; color: var(--primary); pointer-events: none;
+}
+.search .input:placeholder-shown + .search-label { visibility: hidden; }
+.search:has(.search-label) .input:not(:placeholder-shown) { padding-block: .86rem .08rem; }
 input::-webkit-search-cancel-button { cursor: pointer; }
 
 /* Each mode previews the actual navigation, page and accent surfaces. */
@@ -561,7 +567,7 @@ dialog::backdrop { background: color-mix(in srgb, var(--ink) 17%, #10101480); }
 .font-list { padding: .31rem; display: flex; flex-flow: column; overflow-y: auto; height: min(25rem, 60vh); }
 .font-option {
     border-radius: .78rem; display: flex; padding: .45rem .63rem; gap: .75rem; align-items: center;
-    flex-shrink: 0; content-visibility: auto; contain-intrinsic-block-size: auto 2.95rem;
+    flex-shrink: 0; content-visibility: auto; contain-intrinsic-block-size: auto 2rem;
 }
 .font-option .label { flex: 1; }
 .font-example {
@@ -617,6 +623,11 @@ dialog::backdrop { background: color-mix(in srgb, var(--ink) 17%, #10101480); }
 .pending-dot { position: absolute; top: .6rem; right: 0; background: var(--info); border-radius: 50%; width: .36rem; height: .36rem; }
 .entry .copy:has(.pending-dot) { padding-right: .57rem; }
 .match-label { color: var(--primary); }
+.entry.selected .match-label { color: inherit; }
+mark {
+    color: var(--on-primary); background: var(--primary); border-radius: .19em;
+    box-shadow: 0 0 0 .05em var(--primary);
+}
 .detail-title { justify-content: space-between; gap: .48rem; }
 .identity { flex-wrap: wrap; }
 .identity .icon { width: 1.33rem; height: 1.33rem; color: var(--tone, var(--primary)); }
@@ -636,6 +647,7 @@ dialog::backdrop { background: color-mix(in srgb, var(--ink) 17%, #10101480); }
 .module { background: var(--low); border-radius: .83rem; padding: .51rem .76rem .51rem .15rem; position: relative; }
 .module > .switch { position: absolute; top: .56rem; right: .85rem; max-width: 34%; font-size: var(--small); }
 .module > details > summary { max-width: 63%; min-height: 2.25rem; }
+.module.match { background: var(--mid); box-shadow: inset .19rem 0 var(--primary); }
 .module summary .detail { font-weight: var(--weight); font-size: .68rem; }
 .module .fold-body { padding-left: 1rem; }
 .module .fold-body .fold-body { padding-left: .46rem; }
