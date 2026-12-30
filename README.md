@@ -11,8 +11,8 @@ sidebar and Noto Sans typography.
 
 The desktop Manager replaces its native **Dear ImGui** interface with **WebView2**.
 All HTML, CSS and JavaScript ship inside `AnvilManager.exe`, so the interface works offline.
-The in-game panel still uses Dear ImGui. Plugin loading, permissions and updates follow
-the upstream C++ implementation.
+The in-game panel follows upstream's Dear ImGui design. Plugin loading, permissions and
+updates follow the upstream C++ implementation.
 
 > [!TIP]
 > **[Build the Material Design Manager](docs/material-design.md#build-the-webview2-manager)**
@@ -44,7 +44,7 @@ of game files" keep working. Without `version.dll`, the game starts vanilla.
   **Appearance** to change the theme, accent, font, size and weight.
 - **The in-game panel** lets you manage plugins, read logs and crash reports, and restart the
   game. Press `Ctrl+Shift+F12` or click the Anvil badge in the main menu or Esc menu to open it.
-  Its light or dark theme lasts for the current session.
+  The Manager's appearance settings apply only to the desktop window.
 - **Plugin approvals** are required for plugins bundled with mods. In ironman and multiplayer,
   plugins that change the game stay off unless you allow them. If you turn on **Approve from
   the team's list** (off by default), the Manager and the game fetch the list from GitHub

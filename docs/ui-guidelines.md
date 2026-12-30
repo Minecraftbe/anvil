@@ -1,9 +1,10 @@
 # Player UI guidelines
 
 These rules cover AnvilManager.exe, the in-game overlay (`anvil-overlay`) and the
-panels plugins draw in it. On this branch the Manager uses an embedded WebView2
-document styled in [`tools/manager/web/`](../tools/manager/web/). The overlay uses
-Dear ImGui and [`src/ui/imgui_colors.hpp`](../src/ui/imgui_colors.hpp). Design §15
+panels plugins draw in it. Keep Material Design and appearance preferences
+in the Manager's [WebView2 interface](../tools/manager/web/). Follow upstream
+for the in-game panel, including its [Dear ImGui palette](../src/ui/imgui_colors.hpp),
+fonts, controls, notices and dialogs. Design §15
 defines what each one shows. A pull request that changes a window, a tab, a panel or a
 player-facing string follows it, and its description says which rule it departs from and why.
 The design round accepted on 2026-12-03 ([ui-forge-2.md](ui-forge-2.md)) changes some of these

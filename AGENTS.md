@@ -16,7 +16,8 @@ Keep the upstream behavior of the EU4 1.37.5 plugin loader intact.
   or explicit owner requests. Keep publishing disabled.
 - Write code and documentation in English. Follow [UI guidelines](docs/ui-guidelines.md)
   for accessibility, localization, keyboard navigation and clear state indicators.
-  Use the fork's Material theme where upstream styling differs. Consult the relevant
+  Apply Material Design only to the desktop Manager. Keep the in-game UI
+  aligned with upstream when syncing or changing shared widgets. Consult the relevant
   sections of [the design index](docs/design.md) as needed. Do not imply affiliation
   with Paradox Interactive.
 

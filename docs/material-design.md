@@ -68,12 +68,23 @@ Keep snapshots, SDK files and Release binaries under the ignored build directory
 | Desktop visuals | `tools/manager/web/` contains the HTML template, CSS, JavaScript controls, original SVG artwork, icons and CMake bundler. |
 | Window | `tools/manager/app/main.cpp`, `web_host.*` and `window_chrome.*` host one private WebView2 document, forward window changes and capture previews. |
 | UI state and actions | `web_view.*`, `ui.hpp`, `web_plugins.cpp` and the page presenters describe controls and validate replies against the active page and dialog. Keep file operations, approvals, downloads and launch decisions in C++. |
+| In-game UI | Keep `plugins/anvil-overlay/` and ImGui rendering in `src/ui/` aligned with upstream. Scope Material styling and appearance preferences to the desktop Manager. |
 | Shared UI | `src/ui/` shares plugin facts, prompt content and log filtering between the Manager and the ImGui overlay. `src/i18n/` supplies the translations and the overlay's font subsets. |
 | Packaging and tests | `tools/manager/CMakeLists.txt`, `app/manager.rc.in`, the root CMake targets and `tests/manager_web_tests.cpp` cover the resource, loader and event checks. |
 
 Review upstream changes to the plugin and update presenters in both renderers.
 Preserve the existing folder checks, read-only states, action ordering and
 confirmation conditions. The Manager still uses the same `manager.toml` keys.
+
+After merging a synced `origin/main`, check the overlay, palette and font
+loader for drift. In the widget headers the shared declarations live in
+`src/ui/view_types.hpp` so WebView2 can use them without linking ImGui.
+Keep the widget drawing code identical to upstream.
+
+```powershell
+git diff --exit-code origin/main -- plugins/anvil-overlay src/ui/imgui_colors.hpp src/ui/fonts.hpp
+git diff origin/main -- src/ui/forge_widgets.hpp src/ui/plugin_widgets.hpp src/ui/view_types.hpp
+```
 
 ## Bring a GitHub sync into the UI branch
 
@@ -183,13 +194,13 @@ git ls-remote --symref origin HEAD refs/heads/main refs/heads/Material-Design
 git branch -vv
 ```
 
-## What moved
+## What moved at the original branch split
 
 | Area | Affected paths and behavior |
 | --- | --- |
 | Manager | `tools/manager/app/` and `tools/manager/CMakeLists.txt` cover the shell, status header, install and update presentation, sidebar, caption, Appearance page, DirectWrite fonts, DPI and local preferences. |
 | Shared UI | `src/ui/{fonts,forge_widgets,imgui_colors,plugin_widgets}.hpp` cover CJK fallback, palettes, controls and typography. |
-| Overlay | `plugins/anvil-overlay/src/ui.cpp` adds a session theme switch. |
+| Overlay | The temporary theme switch in `plugins/anvil-overlay/src/ui.cpp` was later removed to follow upstream. |
 | Localization | `src/i18n/translations/zh-Hans.toml` contains Simplified Chinese labels. |
 | Operations | `.github/workflows/` retains the manual build definition and disabled auxiliary workflows. Repository-wide Actions remains off. |
 | Guidance | `AGENTS.md`, `README.md` and `docs/` describe the fork and its maintenance. |

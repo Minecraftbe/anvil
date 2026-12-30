@@ -2,15 +2,11 @@
 
 Part of the [Anvil design](../design.md), whose index lists every file and section. Words in **bold** at first use are defined in [GLOSSARY.md](../../GLOSSARY.md). §15 is in 3 files, in this order: [15-player-ui-overlay.md](15-player-ui-overlay.md), **this file**, [15-player-ui-team-list.md](15-player-ui-team-list.md).
 
-In this fork, **Appearance** is a sidebar page and a fold on the first screen.
-The Manager saves its theme (Dark by default, Light or System), accent, installed
-font family, weight (400 by default, 600 or 700) and body size (16–24 px,
-default 19 before Windows scaling) in the
-user's `manager.toml`. System follows the Windows app color preference.
-DirectWrite resolves local text faces by family name. Font changes rebuild the
-atlas between frames and keep the CJK fallback. Body sizes round to device pixels.
-The overlay keeps its own scale and lavender accent. Its Light or Dark button
-changes the palette for the current game session only.
+In this fork the [WebView2 Manager](../../tools/manager/README.md) replaces
+the desktop renderer described below. **Appearance** saves the desktop
+theme, accent, font family, weight and size in the user's `manager.toml`.
+The [in-game panel](15-player-ui-overlay.md) follows upstream's Dear ImGui
+style and font scaling independently of those settings.
 
 - **`AnvilManager.exe`** (C++ and Dear ImGui, static):
   - finds the game (Steam `libraryfolders.vdf`, GOG's registry key);
