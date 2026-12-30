@@ -83,8 +83,6 @@ struct Ui {
     anvil::i18n::Language font_language = anvil::i18n::Language::English;  // and the language
     bool system_fonts = false;  // the CJK fonts of Windows are merged in
     ImGuiStyle base_style;
-    bool light_theme = false;
-    bool theme_dirty = false;
 
     // The badge in the main menu: the status it shows, read again at most once
     // a second and only when the core's generation moved.
@@ -1398,7 +1396,7 @@ void build_fonts(double font_scale, anvil::i18n::Language language) {
     const anvil::i18n::FontData cjk = anvil::i18n::cjk_font(language);
     const float scale = static_cast<float>(font_scale);
     // The type scale (docs/ui-forge-2.md §4): body 19 px, as in the Manager.
-    float size = std::round(anvil::ui::kBodyPx * scale);
+    float size = static_cast<float>(anvil::ui::kBodyPx * font_scale);
     anvil::ui::add_text_font(*io.Fonts, folder, size, scale, cjk);
     anvil::ui::g_body_size = size;
     // Titles, headings and names: Segoe UI Semibold at the body's size, drawn at
@@ -1519,8 +1517,6 @@ bool ensure_imgui(IDirect3DDevice9* device) {
         build_fonts(wanted, language);
         ImGui::GetStyle() = u.base_style;
         ImGui::GetStyle().ScaleAllSizes(static_cast<float>(wanted));
-        ImGui::GetStyle().FontSizeBase = anvil::ui::g_body_size;
-        u.theme_dirty = true;
         u.font_scale = wanted;
         u.font_language = language;
     }
@@ -2902,10 +2898,6 @@ void draw_panel() {
             tab(N_("What's new"), Tab::WhatsNew, draw_whats_new_tab);
             tab(N_("Crashes"), Tab::Crash, draw_crash);
             tab(N_("Log"), Tab::Log, draw_log);
-            if (ImGui::TabItemButton(u.light_theme ? tr("Dark") : tr("Light"), ImGuiTabItemFlags_Trailing)) {
-                u.light_theme = !u.light_theme;
-                u.theme_dirty = true;
-            }
             u.requested_tab = Tab::None;
             ImGui::EndTabBar();
         }
@@ -2979,10 +2971,6 @@ void ui_frame(IDirect3DDevice9* device) {
     }
     merge_system_fonts();
     check_notes_fonts();
-    if (u.theme_dirty) {
-        anvil::ui::apply_colors(u.light_theme ? anvil::ui::lavender_light : anvil::ui::lavender, u.light_theme);
-        u.theme_dirty = false;
-    }
     ImGui_ImplDX9_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();

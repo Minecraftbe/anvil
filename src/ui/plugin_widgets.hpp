@@ -197,20 +197,11 @@ inline bool toggle(const char* id, bool on, const char* word, bool disabled, boo
     const ImVec4 fill = on ? (held ? kEmberActive : hovered ? kEmberHovered : kEmber) : (held ? kFrame : hovered ? kPanel : kWindow);
     draw->AddRectFilled(at, ImVec2(at.x + w, at.y + h), ImGui::GetColorU32(fill), h * 0.5f);
     draw->AddRect(at, ImVec2(at.x + w, at.y + h), ImGui::GetColorU32(on ? kEmber : (hovered ? kText : kControlOutline)), h * 0.5f);
-    // A smaller thumb at rest makes off distinct even without the track color.
-    const float radius = std::round(h * (held ? 0.43f : on ? 0.38f : 0.29f));
+    // The knob: 14 px in a 22 px track, 18 in a 26 one.
+    const float radius = std::round(h * 0.5f - px(4));
     const float inset = h * 0.5f;
     const ImVec2 knob(on ? at.x + w - inset : at.x + inset, at.y + h * 0.5f);
-    if (hovered || held) {
-        draw->AddCircleFilled(knob, std::min(frame * 0.5f, h * 0.68f),
-                              ImGui::GetColorU32(with_alpha(on ? kOnEmber : kText, held ? 0.16f : 0.09f)));
-    }
     draw->AddCircleFilled(knob, radius, ImGui::GetColorU32(on ? kOnEmber : (hovered ? kText : kTextWeak)));
-    if (on) {
-        const ImVec2 tick[] = {{knob.x - radius * 0.53f, knob.y}, {knob.x - radius * 0.15f, knob.y + radius * 0.36f},
-                               {knob.x + radius * 0.54f, knob.y - radius * 0.38f}};
-        draw->AddPolyline(tick, 3, ImGui::GetColorU32(fill), std::max(1.25f, radius * 0.21f));
-    }
     if (word != nullptr) {
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();
@@ -252,9 +243,8 @@ inline int segmented(const char* id, const char* const* labels, const bool* enab
     const ImVec2 box(at.x, std::round(at.y + (frame - box_h) * 0.5f));
     ImDrawList* draw = ImGui::GetWindowDrawList();
     ImGui::BeginDisabled(disabled);
-    const float radius = g_tint_surfaces ? box_h * 0.5f : px(7);
-    draw->AddRectFilled(box, ImVec2(box.x + width, box.y + box_h), ImGui::GetColorU32(g_tint_surfaces ? kFrame : kWindow), radius);
-    if (!g_tint_surfaces) draw->AddRect(box, ImVec2(box.x + width, box.y + box_h), ImGui::GetColorU32(kBorder), radius);
+    draw->AddRectFilled(box, ImVec2(box.x + width, box.y + box_h), ImGui::GetColorU32(kWindow), px(7));
+    draw->AddRect(box, ImVec2(box.x + width, box.y + box_h), ImGui::GetColorU32(kBorder), px(7));
     float x = box.x + inset;
     for (int i = 0; i < count; ++i) {
         ImGui::PushID(i);
@@ -268,20 +258,13 @@ inline int segmented(const char* id, const char* const* labels, const bool* enab
         ImGui::SetCursorScreenPos(min);
         if (ImGui::InvisibleButton("##seg", ImVec2(max.x - min.x, seg_h), ImGuiButtonFlags_EnableNav) && !selected) chosen = i;
         const bool hovered = ImGui::IsItemHovered();
-        if (g_tint_surfaces) {
-            if (selected || hovered) {
-                draw->AddRectFilled(min, max, ImGui::GetColorU32(selected ? kEmber : kFrameActive), seg_h * 0.5f);
-            }
-            if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible) {
-                draw->AddRect(min, max, ImGui::GetColorU32(selected ? kOnEmber : kEmber), seg_h * 0.5f, px(2));
-            }
-        } else if (selected) {
+        if (selected) {
             draw->AddRectFilled(min, max, ImGui::GetColorU32(kSel), px(5));
             draw->AddRect(min, max, ImGui::GetColorU32(kEmber), px(5));
         } else if (hovered) {
             draw->AddRectFilled(min, max, ImGui::GetColorU32(kRaised), px(5));
         }
-        const ImVec4 color = selected ? (g_tint_surfaces ? kOnEmber : kTonal) : hovered ? kText : kTextWeak;
+        const ImVec4 color = selected ? kTonal : hovered ? kText : kTextWeak;
         draw->AddText(font, ImGui::GetFontSize(), ImVec2(min.x + pad_x, std::round(min.y + (seg_h - ImGui::GetFontSize()) * 0.5f)),
                       ImGui::GetColorU32(color), labels[i], end);
         ImGui::EndDisabled();

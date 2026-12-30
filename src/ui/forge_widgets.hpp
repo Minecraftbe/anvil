@@ -51,20 +51,7 @@ inline ImVec4 tone_color(Tone tone) {
 inline void tone_glyph(ImDrawList* draw, ImVec2 at, float size, Tone tone) {
     switch (tone) {
         case Tone::Good: draw_glyph(draw, at, size, Glyph::On); break;
-        case Tone::Warn: {
-            if (size < px(16)) {
-                draw_glyph(draw, at, size, Glyph::Attention);
-                break;
-            }
-            const auto ink = ImGui::GetColorU32(kWarn);
-            const float x = at.x + size * 0.5f;
-            const float stroke = std::max(1.5f, size * 0.08f);
-            draw->AddTriangle({x, at.y + size * 0.08f}, {at.x + size * 0.95f, at.y + size * 0.88f},
-                              {at.x + size * 0.05f, at.y + size * 0.88f}, ink, stroke);
-            draw->AddLine({x, at.y + size * 0.37f}, {x, at.y + size * 0.58f}, ink, stroke);
-            draw->AddCircleFilled({x, at.y + size * 0.72f}, stroke * 0.58f, ink);
-            break;
-        }
+        case Tone::Warn: draw_glyph(draw, at, size, Glyph::Attention); break;
         case Tone::Bad: draw_glyph(draw, at, size, Glyph::CannotLoad); break;
         case Tone::Info: draw_pending_dot(draw, ImVec2(at.x + size * 0.5f, at.y + size * 0.5f), size * 0.22f); break;
     }
@@ -236,9 +223,8 @@ inline void checkbox_note(const std::string& text) {
 inline bool chip(const char* label, bool on) {
     const float h = px(30);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(px(11), std::max(0.0f, (h - ImGui::GetFontSize()) * 0.5f)));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, g_tint_surfaces ? px(9) : h * 0.5f);
-    const ImVec4 fill = g_tint_surfaces ? (on ? kSecondaryContainer : ImVec4(0, 0, 0, 0)) : (on ? kSel : kFrame);
-    ImGui::PushStyleColor(ImGuiCol_Button, fill);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, h * 0.5f);
+    ImGui::PushStyleColor(ImGuiCol_Button, on ? kSel : kFrame);
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? with_alpha(kEmber, 0.20f) : kFrameHovered);
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, on ? with_alpha(kEmber, 0.26f) : kFrameActive);
     ImGui::PushStyleColor(ImGuiCol_Border, on ? kEmber : kControlOutline);
@@ -255,13 +241,11 @@ inline bool tonal_button(const char* label, const ImVec2& size = ImVec2(0, 0)) {
     ImGui::PushStyleColor(ImGuiCol_Button, kTint);
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, with_alpha(kEmber, 0.22f));
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, with_alpha(kEmber, 0.30f));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_Border, kEmber);
     ImGui::PushStyleColor(ImGuiCol_Text, kTonal);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight());
     if (g_title_font != nullptr) ImGui::PushFont(g_title_font, ImGui::GetFontSize());
     const bool pressed = ImGui::Button(label, size);
     if (g_title_font != nullptr) ImGui::PopFont();
-    ImGui::PopStyleVar();
     ImGui::PopStyleColor(5);
     return pressed;
 }
@@ -280,7 +264,7 @@ inline bool ghost_button(const char* label, const ImVec2& size = ImVec2(0, 0)) {
 }
 
 // A secondary action that is a link rather than a step: "Page", "Copy",
-// "Open the folder". No frame until hovered. At the start of a line
+// "Open the folder". Info text, no frame until hovered. At the start of a line
 // its text lines up with the text above it; its hover frame reaches into the margin.
 inline bool text_button(const char* label) {
     const ImGuiWindow* window = ImGui::GetCurrentWindowRead();
@@ -291,7 +275,7 @@ inline bool text_button(const char* label) {
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kFrameHovered);
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, kFrameActive);
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
-    ImGui::PushStyleColor(ImGuiCol_Text, g_tint_surfaces ? kEmber : kInfo);
+    ImGui::PushStyleColor(ImGuiCol_Text, kInfo);
     const bool pressed = ImGui::Button(label);
     ImGui::PopStyleColor(5);
     return pressed;
@@ -316,7 +300,7 @@ inline void tag(const char* text, bool warn = false) {
     ImVec2 at = ImGui::GetCursorScreenPos();
     at.y = std::round(at.y + (line - h) * 0.5f);
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(at, ImVec2(at.x + w, at.y + h), ImGui::GetColorU32(warn ? with_alpha(kWarn, 0.12f) : with_alpha(kText, 0.07f)), px(7));
+    draw->AddRectFilled(at, ImVec2(at.x + w, at.y + h), ImGui::GetColorU32(warn ? with_alpha(kWarn, 0.12f) : ImVec4(1, 1, 1, 0.07f)), px(4));
     begin_meta();
     draw->AddText(ImVec2(at.x + std::round(px(7)), std::round(at.y + (h - ImGui::GetFontSize()) * 0.5f)),
                   ImGui::GetColorU32(warn ? kWarn : kTextWeak), text);
@@ -354,11 +338,10 @@ inline bool danger_button(const char* label, const ImVec2& size = ImVec2(0, 0)) 
     ImGui::PushStyleColor(ImGuiCol_Border, kBad);
     ImGui::PushStyleColor(ImGuiCol_Text, kBad);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight());
     if (g_title_font != nullptr) ImGui::PushFont(g_title_font, ImGui::GetFontSize());
     const bool pressed = ImGui::Button(label, size);
     if (g_title_font != nullptr) ImGui::PopFont();
-    ImGui::PopStyleVar(2);
+    ImGui::PopStyleVar();
     ImGui::PopStyleColor(5);
     return pressed;
 }
@@ -407,18 +390,18 @@ inline void draw_icon_square(ImDrawList* draw, ImVec2 at, Tone tone) {
     tone_glyph(draw, ImVec2(at.x + inset, at.y + inset), g, tone);
 }
 
-// A banner uses the panel surface, a subtle border in its tone and
+// A banner (Forge 2 `.ban`): `raised`, radius 10, a 1 px border of its tone and
 // the tone's icon in a square at its left; the text stays `text`, so a long
 // explanation reads at length. Its contents (text, a list, its actions) go
 // between begin_banner and end_banner, indented past the square.
 inline float banner_indent() { return icon_square_size() + std::round(px(12)); }
 
 inline void begin_banner(const char* id, Tone tone) {
-    const float alpha = tone == Tone::Bad ? 0.42f : 0.24f;
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, kPanel);
+    const float alpha = tone == Tone::Bad ? 0.45f : tone == Tone::Warn ? 0.40f : 0.35f;
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, kRaised);
     ImGui::PushStyleColor(ImGuiCol_Border, with_alpha(tone_color(tone), alpha));
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, px(16));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(px(18)), std::round(px(16))));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, px(10));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(px(14)), std::round(px(12))));
     ImGui::BeginChild(id, ImVec2(0, 0),
                       ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_Borders,
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
@@ -461,28 +444,20 @@ inline void begin_card(const char* id) {
 
 inline void end_card() { ImGui::EndChild(); }
 
-// Keep the full hit target and navigation cursor, with a rounded selection
-// and a short indicator that remains visible in monochrome.
+// A list row (Forge 2 `.lrow`): a selectable `lines` lines high, hover
+// `raised`, the selection's ember tint with a 3 px ember bar at its left edge,
+// as the sidebar draws its page. The caller draws the glyph, the name
+// (draw_strong) and the lines under it from row_text_x.
 inline bool list_row(const char* id, bool selected, int lines) {
     const float pad = ImGui::GetStyle().FramePadding.y;
-    ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32_BLACK_TRANS);
-    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32_BLACK_TRANS);
-    ImGui::PushStyleColor(ImGuiCol_HeaderActive, IM_COL32_BLACK_TRANS);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, selected ? ImGui::GetStyleColorVec4(ImGuiCol_HeaderHovered) : kRaised);
     const bool clicked = ImGui::Selectable(id, selected, ImGuiSelectableFlags_None,
                                            ImVec2(0, ImGui::GetTextLineHeight() * static_cast<float>(lines) + pad * 2));
-    ImGui::PopStyleColor(3);
-    const bool hovered = ImGui::IsItemHovered();
-    if (selected || hovered) {
+    ImGui::PopStyleColor();
+    if (selected) {
         const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
-        ImDrawList* draw = ImGui::GetWindowDrawList();
-        const ImVec4 active = g_tint_surfaces ? blend(kPanel, kSecondaryContainer, hovered ? 0.87f : 0.72f)
-                                               : with_alpha(kEmber, hovered ? 0.20f : 0.14f);
-        draw->AddRectFilled({min.x, min.y + px(2)}, {max.x, max.y - px(2)}, ImGui::GetColorU32(selected ? active : kRaised),
-                            px(g_tint_surfaces ? 18.0f : 12.0f));
-        if (selected) {
-            const float inset = (max.y - min.y) * 0.26f;
-            draw->AddRectFilled({min.x, min.y + inset}, {min.x + px(3), max.y - inset}, ImGui::GetColorU32(kEmber), px(2));
-        }
+        const float bar = std::round(px(3));
+        ImGui::GetWindowDrawList()->AddRectFilled(min, ImVec2(min.x + bar, max.y), ImGui::GetColorU32(kEmber));
     }
     return clicked;
 }
@@ -516,13 +491,7 @@ inline void end_facts() { ImGui::EndTable(); }
 // action last (dialog_row).
 inline bool begin_dialog(const char* id, const std::string& heading) {
     if (!ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar)) return false;
-    if (g_tint_surfaces) {
-        ImGui::PushFont(g_title_font, std::round(px(26)));
-        text_wrapped(heading);
-        ImGui::PopFont();
-    } else {
-        ::anvil::ui::heading(heading.c_str());
-    }
+    ::anvil::ui::heading(heading.c_str());
     ImGui::Dummy(ImVec2(0, ImGui::GetStyle().ItemSpacing.y));
     return true;
 }
@@ -545,28 +514,20 @@ inline bool begin_dialog_captioned(const char* id, const std::string& caption) {
 inline DialogAnswer dialog_row(const char* cancel, const char* action, ActStyle style = ActStyle::Primary,
                                bool act_enabled = true) {
     ImGui::Spacing();
-    if (g_tint_surfaces) ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {std::round(px(20)), std::round(px(10))});
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
     const float act_width = style == ActStyle::Danger ? danger_button_width(action) : button_width(action);
     const float width = act_width + (cancel != nullptr ? button_width(cancel) + spacing : 0.0f);
-    const float available = ImGui::GetContentRegionAvail().x;
-    const bool stack = g_tint_surfaces && cancel != nullptr && width > available;
-    const float first_width = stack ? button_width(cancel) : width;
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, available - first_width));
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - width));
     DialogAnswer answer = DialogAnswer::None;
     ImGui::PushID("dialog-row");
     if (cancel != nullptr) {
-        const bool cancelled = style == ActStyle::Danger ? primary_button(cancel)
-                             : g_tint_surfaces ? text_button(cancel) : ImGui::Button(cancel);
-        if (cancelled) answer = DialogAnswer::Cancel;
-        if (stack) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, available - act_width));
-        else ImGui::SameLine();
+        if (style == ActStyle::Danger ? primary_button(cancel) : ImGui::Button(cancel)) answer = DialogAnswer::Cancel;
+        ImGui::SameLine();
     }
     ImGui::BeginDisabled(!act_enabled);
     if (style == ActStyle::Danger ? danger_button(action) : primary_button(action)) answer = DialogAnswer::Act;
     ImGui::EndDisabled();
     ImGui::PopID();
-    if (g_tint_surfaces) ImGui::PopStyleVar();
     return answer;
 }
 
