@@ -19,6 +19,20 @@ the upstream C++ implementation.
 > from the [`material-design`](https://github.com/Minecraftbe/anvil/tree/material-design) branch.
 > The default branch `main` tracks upstream. The release badge links to the original Manager.
 
+## Manager comparison
+
+Both screenshots show the same sample plugin at 1200 × 800. In this fork, **Play EU4**
+moves to the top right. Press `Ctrl+B` to collapse the sidebar and give plugin settings more room.
+
+| Upstream 1.29.0 · Dear ImGui | This branch · Material Design |
+| --- | --- |
+| ![Upstream Plugins page with Tuning selected](docs/images/manager/upstream-en.png) | ![Dark theme with Tuning selected and module switches in the details pane](docs/images/manager/material-en.png) |
+
+Open **Appearance** to preview light, dark or system themes, choose an accent color
+and adjust the font, weight and size.
+
+![Appearance page with the light theme, lavender accent and Noto Sans preview](docs/images/manager/appearance-en.png)
+
 ## What you get
 
 Anvil loads plugins through `version.dll` in the game folder **without modifying `eu4.exe`**.

@@ -17,6 +17,19 @@ HTML、CSS 和 JavaScript 都打包在 `AnvilManager.exe` 中，界面可以离�
 > 时，请使用 [`material-design`](https://github.com/Minecraftbe/anvil/tree/material-design) 分支。
 > 默认分支 `main` 与上游同步，页首的版本徽章指向上游原版。
 
+## 管理器界面对比
+
+两张图都在 1200 × 800 的窗口中选中了同一个示例插件。本分支将「开始游戏 EU4」移到右上角，
+按 `Ctrl+B` 可以收起侧边栏，给插件设置留出更多空间。
+
+| 上游 1.29.0 · Dear ImGui | 本分支 · Material Design |
+| --- | --- |
+| ![上游插件页选中了 Tuning](docs/images/manager/upstream-zh-Hans.png) | ![深色主题下的插件页，右侧显示 Tuning 详情和模块开关](docs/images/manager/material-zh-Hans.png) |
+
+打开「外观」可预览浅色、深色或跟随系统的主题，选择主题色，并调整字体、字重和字号。
+
+![外观页展示浅色主题、薰衣草紫主题色和 Noto Sans 字体预览](docs/images/manager/appearance-zh-Hans.png)
+
 ## 主要功能
 
 Anvil 通过游戏目录下的 `version.dll` 加载插件，**无需修改 `eu4.exe`**。
